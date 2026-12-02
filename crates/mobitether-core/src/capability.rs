@@ -236,7 +236,11 @@ fn evaluate_ios<F: Fn(&str) -> bool>(
         CapabilityKey::StorageInspect => match device_kind {
             DeviceKind::Simulator => (
                 CapabilityStatus::Supported,
-                "Full Simulator app sandbox & SQLite inspection available on Mac host.",
+                if is_local_mac {
+                    "Full Simulator app container & SQLite inspection available on the local Mac host."
+                } else {
+                    "Full Simulator app container & SQLite inspection via the tethered BYOI Mac agent."
+                },
                 None,
             ),
             DeviceKind::Physical => (

@@ -1,0 +1,10 @@
+# Generated fixtures that are compared byte-for-byte (or included via
+# `include_str!`) must not be rewritten by git's autocrlf, or the golden test
+# fails on Windows while the content is identical everywhere else.
+*.golden.txt text eol=lf
+*.jsonl text eol=lf
+*.md text eol=lf
+*.rs text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.py text eol=lf
