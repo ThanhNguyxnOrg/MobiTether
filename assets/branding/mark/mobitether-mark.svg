@@ -54,7 +54,7 @@
 
   <!-- Device body. -->
   <g transform="rotate(11 256 256)">
-    <rect x="137" y="42" width="238" height="426" rx="51" fill="#050d2c" stroke="#112a75" stroke-width="8"/>
+    <rect x="137" y="42" width="238" height="426" rx="51" fill="url(#shell)" stroke="#112a75" stroke-width="8"/>
     <rect x="145" y="49" width="222" height="411" rx="43" fill="url(#rim)"/>
     <rect x="153" y="57" width="206" height="395" rx="37" fill="#07143b" stroke="#07102f" stroke-width="5"/>
     <rect x="162" y="66" width="188" height="377" rx="29" fill="url(#screen)"/>
