@@ -68,3 +68,29 @@ export interface LogEntry {
   message: string;
   is_crash: boolean;
 }
+
+export interface BundleBuildRequest {
+  title: string;
+  summary: string | null;
+  expected: string | null;
+  actual_impact: string | null;
+  mode: "standard" | "realistic_poc";
+  network_mock_active: boolean;
+  proxy_tampering_active: boolean;
+  device_name: string;
+  platform: Platform;
+  device_kind: DeviceKind;
+  os_version: string | null;
+  app_identifier: string | null;
+  app_version: string | null;
+  steps: string[];
+  logs: LogEntry[];
+  artifact_paths: string[];
+  redact_secrets: boolean;
+}
+
+export interface ExportedBundle {
+  bundle_path: string;
+  bytes: number;
+  markdown_preview: string;
+}

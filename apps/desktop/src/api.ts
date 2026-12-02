@@ -195,3 +195,17 @@ export async function probeRemoteAgent(
   }
   throw new Error("Remote agent probe runs inside the native Tauri desktop app.");
 }
+
+export async function exportPocBundle(
+  request: import("./types").BundleBuildRequest,
+  outZip: string,
+): Promise<import("./types").ExportedBundle> {
+  if (isTauriRuntime()) {
+    return invoke<import("./types").ExportedBundle>("export_poc_bundle", { request, outZip });
+  }
+  return {
+    bundle_path: outZip,
+    bytes: 2048,
+    markdown_preview: `# ${request.title}\n\n- **Session Mode**: \`${request.mode}\`\n- **Network Mock**: \`${request.network_mock_active ? "ON" : "OFF"}\`\n- **Device**: \`${request.device_name}\` (${request.platform} ${request.device_kind})\n\n## Steps to Reproduce\n${request.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}\n`,
+  };
+}

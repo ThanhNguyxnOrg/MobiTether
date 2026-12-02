@@ -87,6 +87,15 @@ async fn probe_remote_agent(remote_url: String, remote_token: String) -> Result<
     client.doctor().await.map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn export_poc_bundle(
+    request: mobitether_repro::BundleBuildRequest,
+    out_zip: String,
+) -> Result<mobitether_repro::ExportedBundle, String> {
+    mobitether_repro::export_repro_bundle(&request, &PathBuf::from(out_zip))
+        .map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -98,6 +107,7 @@ pub fn run() {
             spawn_android_mirror,
             read_android_logs,
             probe_remote_agent,
+            export_poc_bundle,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MobiTether desktop application");

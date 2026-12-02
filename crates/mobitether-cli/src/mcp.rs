@@ -211,6 +211,31 @@ fn tool_definitions() -> Value {
                     "is_simulator": { "type": "boolean", "default": false }
                 }
             }
+        },
+        {
+            "name": "export_poc_bundle",
+            "description": "Export a portable .zip Reproduction / PoC Bundle with poc-report.md, manifest.json, timeline.jsonl, optional auto-redaction, and attached video/screenshot artifacts.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["title", "device_name", "platform", "device_kind", "out_zip"],
+                "properties": {
+                    "title": { "type": "string" },
+                    "summary": { "type": "string" },
+                    "expected": { "type": "string" },
+                    "actual_impact": { "type": "string" },
+                    "device_name": { "type": "string" },
+                    "platform": { "type": "string", "enum": ["android", "ios"] },
+                    "device_kind": { "type": "string", "enum": ["emulator", "simulator", "physical"] },
+                    "os_version": { "type": "string" },
+                    "app_identifier": { "type": "string" },
+                    "app_version": { "type": "string" },
+                    "steps": { "type": "array", "items": { "type": "string" } },
+                    "artifact_paths": { "type": "array", "items": { "type": "string" } },
+                    "realistic_poc": { "type": "boolean", "default": true },
+                    "redact_secrets": { "type": "boolean", "default": true },
+                    "out_zip": { "type": "string" }
+                }
+            }
         }
     ])
 }
@@ -290,6 +315,66 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
                 _ => return Err("platform must be 'android' or 'ios'".to_string()),
             };
             Ok(serde_json::to_value(cap).unwrap())
+        }
+        "export_poc_bundle" => {
+            let platform = match args["platform"].as_str() {
+                Some("android") => Platform::Android,
+                Some("ios") => Platform::Ios,
+                _ => return Err("platform must be 'android' or 'ios'".to_string()),
+            };
+            let device_kind = match args["device_kind"].as_str() {
+                Some("emulator") => DeviceKind::Emulator,
+                Some("simulator") => DeviceKind::Simulator,
+                Some("physical") => DeviceKind::Physical,
+                _ => return Err("device_kind must be 'emulator', 'simulator', or 'physical'".to_string()),
+            };
+            let realistic = args["realistic_poc"].as_bool().unwrap_or(true);
+            let steps = args["steps"]
+                .as_array()
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|v| v.as_str().map(String::from))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let artifact_paths = args["artifact_paths"]
+                .as_array()
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|v| v.as_str().map(PathBuf::from))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let out_zip = PathBuf::from(args["out_zip"].as_str().ok_or("missing out_zip")?);
+            let req = mobitether_repro::BundleBuildRequest {
+                title: args["title"].as_str().ok_or("missing title")?.to_string(),
+                summary: args["summary"].as_str().map(String::from),
+                expected: args["expected"].as_str().map(String::from),
+                actual_impact: args["actual_impact"].as_str().map(String::from),
+                mode: if realistic {
+                    mobitether_domain::SessionMode::RealisticPoc
+                } else {
+                    mobitether_domain::SessionMode::Standard
+                },
+                network_mock_active: !realistic,
+                proxy_tampering_active: false,
+                device_name: args["device_name"]
+                    .as_str()
+                    .ok_or("missing device_name")?
+                    .to_string(),
+                platform,
+                device_kind,
+                os_version: args["os_version"].as_str().map(String::from),
+                app_identifier: args["app_identifier"].as_str().map(String::from),
+                app_version: args["app_version"].as_str().map(String::from),
+                steps,
+                logs: Vec::new(),
+                artifact_paths,
+                redact_secrets: args["redact_secrets"].as_bool().unwrap_or(true),
+            };
+            let exported = mobitether_repro::export_repro_bundle(&req, &out_zip)
+                .map_err(|e| e.to_string())?;
+            Ok(serde_json::to_value(exported).unwrap())
         }
         other => Err(format!("unknown tool: {other}")),
     }

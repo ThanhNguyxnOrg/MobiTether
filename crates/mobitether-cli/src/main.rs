@@ -87,8 +87,47 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Create or inspect portable .zip Reproduction / PoC Bundles
+    Repro {
+        #[command(subcommand)]
+        action: ReproAction,
+    },
     /// Start the Model Context Protocol (MCP) server over stdio for AI coding agents
     Mcp,
+}
+
+#[derive(Subcommand)]
+enum ReproAction {
+    /// Package a Realistic PoC or QA Reproduction Bundle (.zip + poc-report.md)
+    Create {
+        #[arg(long)]
+        title: String,
+        #[arg(long)]
+        device_name: String,
+        #[arg(long, value_enum)]
+        platform: CliPlatform,
+        #[arg(long, value_enum)]
+        kind: CliDeviceKind,
+        #[arg(long)]
+        os_version: Option<String>,
+        #[arg(long)]
+        app_id: Option<String>,
+        #[arg(long)]
+        app_version: Option<String>,
+        #[arg(long = "step")]
+        steps: Vec<String>,
+        #[arg(long = "artifact")]
+        artifacts: Vec<PathBuf>,
+        #[arg(long, default_value_t = true)]
+        redact: bool,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Inspect manifest.json inside an existing .zip Reproduction Bundle
+    Inspect {
+        #[arg(long)]
+        bundle: PathBuf,
+    },
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -267,6 +306,57 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 );
             }
         }
+        Commands::Repro { action } => match action {
+            ReproAction::Create {
+                title,
+                device_name,
+                platform,
+                kind,
+                os_version,
+                app_id,
+                app_version,
+                steps,
+                artifacts,
+                redact,
+                out,
+            } => {
+                let req = mobitether_repro::BundleBuildRequest {
+                    title,
+                    summary: None,
+                    expected: None,
+                    actual_impact: None,
+                    mode: mobitether_domain::SessionMode::RealisticPoc,
+                    network_mock_active: false,
+                    proxy_tampering_active: false,
+                    device_name,
+                    platform: match platform {
+                        CliPlatform::Android => Platform::Android,
+                        CliPlatform::Ios => Platform::Ios,
+                    },
+                    device_kind: match kind {
+                        CliDeviceKind::Emulator => DeviceKind::Emulator,
+                        CliDeviceKind::Simulator => DeviceKind::Simulator,
+                        CliDeviceKind::Physical => DeviceKind::Physical,
+                    },
+                    os_version,
+                    app_identifier: app_id,
+                    app_version,
+                    steps,
+                    logs: Vec::new(),
+                    artifact_paths: artifacts,
+                    redact_secrets: redact,
+                };
+                let exported = mobitether_repro::export_repro_bundle(&req, &out)?;
+                println!(
+                    "Exported PoC / Repro Bundle ({} bytes) -> {}",
+                    exported.bytes, exported.bundle_path
+                );
+            }
+            ReproAction::Inspect { bundle } => {
+                let manifest = mobitether_repro::inspect_repro_bundle(&bundle)?;
+                println!("{}", serde_json::to_string_pretty(&manifest)?);
+            }
+        },
         Commands::Mcp => {
             mcp::run_mcp_stdio_server().await?;
         }
