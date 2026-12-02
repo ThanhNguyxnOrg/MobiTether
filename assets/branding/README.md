@@ -18,11 +18,11 @@ Reusable, product-level brand artwork for MobiTether. The assets are kept separa
 With ImageMagick:
 
 ```sh
-magick -background none -density 192 mark/mobitether-mark.svg -resize 512x512 mobitether-mark.png
+magick -background none -density 192 assets/branding/mark/mobitether-mark.svg -resize 512x512 mobitether-mark.png
 ```
 
 ## Social preview
 
-`social-preview/mobitether-social-preview.svg` is a 1280 × 640 dark-tech banner for repository cards and project listings. It shares the cyan-to-violet visual language and summarizes the local-first BYOI positioning and core capabilities.
+The approved 1280 × 640 social-preview artwork is supplied separately as `mobitether-social-preview.png`. Use that original PNG for GitHub's repository Social preview setting; do not substitute a redrawn approximation.
 
 This PR adds brand assets only. It does not change Tauri configuration, application UI, or the release/build pipeline.
