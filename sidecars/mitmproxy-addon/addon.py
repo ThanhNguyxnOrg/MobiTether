@@ -28,7 +28,10 @@ class MobiTetherAddon:
                     data = json.load(f)
                 self._rules = data if isinstance(data, list) else []
                 self._rules_mtime = st.st_mtime
-        except OSError:
+        except (OSError, ValueError):
+            # ValueError covers a hand-edited rules file that is not valid JSON.
+            # Crashing the whole sidecar over a typo would take the capture down
+            # with it; the honest response is to run with no rules and say so.
             self._rules = []
 
     def _match_rule(self, flow: http.HTTPFlow) -> dict | None:

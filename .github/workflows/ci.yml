@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
 
+# Least privilege: nothing here needs more than reading the repo and writing
+# check results, and CodeQL flags workflows that leave the token unrestricted.
+permissions:
+  contents: read
+
 jobs:
   rust-core:
     name: Rust Core & CLI (${{ matrix.os }})
@@ -16,7 +21,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --workspace
+      - name: fmt
+        run: cargo fmt --all --check
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: test
+        run: cargo test --workspace
+      - name: capability matrix is current
+        # `tr -d '\r'` on both sides: git may check the golden file out with CRLF
+        # on Windows, and the example's stdout is CRLF there too. Comparing raw
+        # bytes fails on Windows while the matrix is byte-identical everywhere.
+        run: |
+          cargo run -q -p mobitether-core --example capability_golden > /tmp/matrix.txt
+          diff <(tr -d '\r' < /tmp/matrix.txt) \
+               <(tr -d '\r' < crates/mobitether-core/tests/capability_matrix.golden.txt)
+        shell: bash
       - run: cargo run -p mobitether-cli -- doctor --json
 
   desktop-frontend:
@@ -34,3 +53,15 @@ jobs:
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - run: pnpm --dir apps/desktop install
       - run: pnpm --dir apps/desktop build
+
+  sidecars:
+    name: mitmproxy addon
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install mitmproxy
+      - run: python sidecars/mitmproxy-addon/test_addon.py
+      - run: python -m py_compile sidecars/mitmproxy-addon/addon.py
