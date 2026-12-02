@@ -29,6 +29,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python3 -m py_compile sidecars/mitmproxy-addon/addon.py
+      - run: python3 -m unittest discover -s sidecars/mitmproxy-addon -v
 
   desktop-frontend:
     name: Desktop Frontend Build

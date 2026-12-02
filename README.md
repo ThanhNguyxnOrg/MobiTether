@@ -9,6 +9,26 @@
   <em>Test Smarter. Debug Deeper. Ship Faster.</em>
 </p>
 
+<p align="center">
+  <a href="https://github.com/ThanhNguyxnOrg/MobiTether/actions/workflows/ci.yml"><img src="https://github.com/ThanhNguyxnOrg/MobiTether/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/Rust-Workspace%20(9%20crates)-f97316?logo=rust" alt="Rust" />
+  <img src="https://img.shields.io/badge/Tauri%202-React%2019%20%2B%20TS-38bdf8?logo=tauri" alt="Tauri 2" />
+  <img src="https://img.shields.io/badge/MCP%20Server-12%20Tools-c084fc" alt="MCP Server" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-34d399" alt="License: MIT" /></a>
+</p>
+
+---
+
+## Live Motion Demo
+
+<p align="center">
+  <img src="assets/demo/mobitether-demo.gif" alt="MobiTether Live Workbench Walkthrough" width="100%" />
+</p>
+
+<p align="center">
+  <sub>Full HD recording: <a href="assets/demo/mobitether-demo.mp4"><code>assets/demo/mobitether-demo.mp4</code></a> — Flight Recorder, Live Mirror, Auto Crash Detection, Honest TLS Pinning, 8/8 Triage PoC Studio, Chaos Lab, Deterministic Oracle &amp; ⌘K Command Palette.</sub>
+</p>
+
 ---
 
 MobiTether is a lightweight desktop workbench (**Tauri 2 + React 19 + TypeScript + Rust**) backed by a unified **CLI**, **Local REST API**, and **12-tool MCP Server** for AI coding agents. It unifies Android &amp; iOS debugging, **Repro &amp; PoC Studio**, **Network &amp; Chaos Lab**, **Oracle &amp; Recipe Studio**, and a **BYOI Remote Mac Agent** so Windows/Linux developers can tether to their own Mac over LAN, Tailscale, WireGuard, or SSH — with zero hosted device farms and zero cloud accounts.
