@@ -259,6 +259,42 @@ fn tool_definitions() -> Value {
                     "limit": { "type": "integer", "default": 100 }
                 }
             }
+        },
+        {
+            "name": "run_oracle_checks",
+            "description": "Run deterministic QA Oracle assertions (no crashes, no HTTP 5xx, latency budget, Realistic PoC integrity) over session logs and traffic.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "realistic_poc": { "type": "boolean", "default": true },
+                    "network_mock_active": { "type": "boolean", "default": false },
+                    "proxy_tampering_active": { "type": "boolean", "default": false },
+                    "events_path": { "type": "string", "default": ".mobitether/network/events.jsonl" },
+                    "max_latency_ms": { "type": "integer", "default": 2000 }
+                }
+            }
+        },
+        {
+            "name": "audit_accessibility",
+            "description": "Run deterministic WCAG/Apple HIG/Material 3 accessibility checks (missing labels, small touch targets <44dp, duplicate IDs, offscreen controls) on a UI node array.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["nodes"],
+                "properties": {
+                    "nodes": { "type": "array", "items": { "type": "object" } }
+                }
+            }
+        },
+        {
+            "name": "validate_recipe",
+            "description": "Parse and validate a portable cross-platform MobiTether test recipe JSON (checks step validity, URL schemes, and Realistic PoC vs Chaos conflicts).",
+            "inputSchema": {
+                "type": "object",
+                "required": ["recipe_json"],
+                "properties": {
+                    "recipe_json": { "type": "string" }
+                }
+            }
         }
     ])
 }
@@ -426,6 +462,49 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
             let events = mobitether_network::read_traffic_events(&events_path, limit)
                 .map_err(|e| e.to_string())?;
             Ok(serde_json::to_value(events).unwrap())
+        }
+        "run_oracle_checks" => {
+            let events_path = PathBuf::from(
+                args["events_path"]
+                    .as_str()
+                    .unwrap_or(".mobitether/network/events.jsonl"),
+            );
+            let traffic = mobitether_network::read_traffic_events(&events_path, 500)
+                .unwrap_or_default();
+            let realistic_poc = args["realistic_poc"].as_bool().unwrap_or(true);
+            let network_mock_active = args["network_mock_active"].as_bool().unwrap_or(!realistic_poc);
+            let proxy_tampering_active = args["proxy_tampering_active"].as_bool().unwrap_or(false);
+            let max_latency_ms = args["max_latency_ms"].as_u64().unwrap_or(2000);
+            let input = mobitether_oracle::OracleSessionInput {
+                realistic_poc,
+                network_mock_active,
+                proxy_tampering_active,
+                logs: Vec::new(),
+                traffic,
+            };
+            let assertions = vec![
+                mobitether_oracle::OracleAssertion::NoCrashes,
+                mobitether_oracle::OracleAssertion::NoHttp5xx,
+                mobitether_oracle::OracleAssertion::MaxLatencyMs {
+                    max_ms: max_latency_ms,
+                    url_contains: None,
+                },
+                mobitether_oracle::OracleAssertion::RealisticPocIntegrity,
+            ];
+            let report = mobitether_oracle::evaluate_oracle(&input, &assertions);
+            Ok(serde_json::to_value(report).unwrap())
+        }
+        "audit_accessibility" => {
+            let nodes: Vec<mobitether_oracle::UiNode> =
+                serde_json::from_value(args["nodes"].clone()).map_err(|e| e.to_string())?;
+            let report = mobitether_oracle::audit_accessibility(&nodes);
+            Ok(serde_json::to_value(report).unwrap())
+        }
+        "validate_recipe" => {
+            let raw = args["recipe_json"].as_str().ok_or("missing recipe_json")?;
+            let (recipe, validation) =
+                mobitether_oracle::parse_and_validate_recipe(raw).map_err(|e| e.to_string())?;
+            Ok(json!({ "recipe": recipe, "validation": validation }))
         }
         other => Err(format!("unknown tool: {other}")),
     }

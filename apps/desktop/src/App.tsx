@@ -4,6 +4,7 @@ import { IconRail, NAV, StatusBar, Toasts, TopBar } from "./components/Shell";
 import { useWorkbench } from "./state/useWorkbench";
 import { EnvironmentView } from "./views/EnvironmentView";
 import { NetworkView } from "./views/NetworkView";
+import { OracleView } from "./views/OracleView";
 import { ReproView } from "./views/ReproView";
 import { TetherView } from "./views/TetherView";
 import { WorkbenchView } from "./views/WorkbenchView";
@@ -13,7 +14,7 @@ export function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const { setView, toggleRecording } = wb;
 
-  // Global keyboard shortcuts: ⌘/Ctrl+K palette, ⌘1–5 views, ⌘⇧R flight recorder.
+  // Global keyboard shortcuts: ⌘/Ctrl+K palette, ⌘1–6 views, ⌘⇧R flight recorder.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
@@ -46,6 +47,7 @@ export function App() {
           {wb.view === "workbench" && <WorkbenchView wb={wb} />}
           {wb.view === "repro" && <ReproView wb={wb} />}
           {wb.view === "network" && <NetworkView wb={wb} />}
+          {wb.view === "oracle" && <OracleView wb={wb} />}
           {wb.view === "environment" && <EnvironmentView wb={wb} />}
           {wb.view === "tether" && <TetherView wb={wb} />}
         </main>

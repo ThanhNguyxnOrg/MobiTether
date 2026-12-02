@@ -97,8 +97,60 @@ enum Commands {
         #[command(subcommand)]
         action: NetworkAction,
     },
+    /// Run deterministic QA Oracles and Accessibility Audits
+    Oracle {
+        #[command(subcommand)]
+        action: OracleAction,
+    },
+    /// Manage portable cross-platform mobile test Recipes (JSON)
+    Recipe {
+        #[command(subcommand)]
+        action: RecipeAction,
+    },
     /// Start the Model Context Protocol (MCP) server over stdio for AI coding agents
     Mcp,
+}
+
+#[derive(Subcommand)]
+enum OracleAction {
+    /// Run deterministic assertions against captured network events (and optional Android logs)
+    Check {
+        #[arg(long, default_value = ".mobitether/network/events.jsonl")]
+        events: PathBuf,
+        #[arg(long, default_value_t = 2000)]
+        max_latency_ms: u64,
+        #[arg(long, default_value_t = true)]
+        realistic_poc: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run deterministic WCAG/HIG accessibility audit on a UI node tree JSON file
+    AuditA11y {
+        #[arg(long)]
+        ui_tree: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum RecipeAction {
+    /// List built-in starter recipes
+    Templates,
+    /// Write a built-in starter recipe template to disk
+    Init {
+        #[arg(long, default_value = "auth-poc-realistic")]
+        template: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Validate a recipe JSON file (checks steps, deep link schemes, and Realistic PoC conflicts)
+    Validate {
+        #[arg(long)]
+        file: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -438,6 +490,119 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let parsed = mobitether_network::read_traffic_events(&events, 5000)?;
                 let count = mobitether_network::export_har(&parsed, &out, redact)?;
                 println!("Exported {count} traffic event(s) -> {}", out.display());
+            }
+        },
+        Commands::Oracle { action } => match action {
+            OracleAction::Check {
+                events,
+                max_latency_ms,
+                realistic_poc,
+                json,
+            } => {
+                let traffic = mobitether_network::read_traffic_events(&events, 500)
+                    .unwrap_or_default();
+                let input = mobitether_oracle::OracleSessionInput {
+                    realistic_poc,
+                    network_mock_active: !realistic_poc,
+                    proxy_tampering_active: false,
+                    logs: Vec::new(),
+                    traffic,
+                };
+                let mut assertions = vec![
+                    mobitether_oracle::OracleAssertion::NoCrashes,
+                    mobitether_oracle::OracleAssertion::NoHttp5xx,
+                    mobitether_oracle::OracleAssertion::MaxLatencyMs {
+                        max_ms: max_latency_ms,
+                        url_contains: None,
+                    },
+                ];
+                if realistic_poc {
+                    assertions.push(mobitether_oracle::OracleAssertion::RealisticPocIntegrity);
+                }
+                let report = mobitether_oracle::evaluate_oracle(&input, &assertions);
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&report)?);
+                } else {
+                    println!(
+                        "Oracle Verdict: {} ({} passed, {} failed)",
+                        if report.passed { "PASS" } else { "FAIL" },
+                        report.passed_count,
+                        report.failed_count
+                    );
+                    for r in &report.results {
+                        println!(
+                            "  [{}] {} — {}",
+                            if r.passed { "PASS" } else { "FAIL" },
+                            r.label,
+                            r.detail
+                        );
+                    }
+                }
+            }
+            OracleAction::AuditA11y { ui_tree, json } => {
+                let raw = std::fs::read_to_string(&ui_tree)?;
+                let nodes: Vec<mobitether_oracle::UiNode> = serde_json::from_str(&raw)?;
+                let report = mobitether_oracle::audit_accessibility(&nodes);
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&report)?);
+                } else {
+                    println!(
+                        "Accessibility Audit: {} ({} nodes, {} errors, {} warnings)",
+                        if report.passed { "PASS" } else { "FAIL" },
+                        report.total_nodes,
+                        report.error_count,
+                        report.warning_count
+                    );
+                    for issue in &report.issues {
+                        println!(
+                            "  [{:?}] {} ({} / {}): {}",
+                            issue.severity, issue.code, issue.screen, issue.node_id, issue.message
+                        );
+                    }
+                }
+            }
+        },
+        Commands::Recipe { action } => match action {
+            RecipeAction::Templates => {
+                for tpl in mobitether_oracle::builtin_recipe_templates() {
+                    println!(
+                        "- {} [{}] ({} steps, {} assertions): {}",
+                        tpl.name,
+                        if tpl.realistic_poc { "Realistic PoC" } else { "Standard/Chaos" },
+                        tpl.steps.len(),
+                        tpl.assertions.len(),
+                        tpl.description
+                    );
+                }
+            }
+            RecipeAction::Init { template, out } => {
+                let found = mobitether_oracle::builtin_recipe_templates()
+                    .into_iter()
+                    .find(|t| t.name == template)
+                    .ok_or_else(|| format!("unknown template: {template}"))?;
+                std::fs::write(&out, serde_json::to_string_pretty(&found)?)?;
+                println!("Wrote recipe template \"{}\" -> {}", found.name, out.display());
+            }
+            RecipeAction::Validate { file, json } => {
+                let raw = std::fs::read_to_string(&file)?;
+                let (recipe, validation) = mobitether_oracle::parse_and_validate_recipe(&raw)?;
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&validation)?);
+                } else {
+                    println!(
+                        "Recipe \"{}\" — {} ({} steps, {} assertions)",
+                        recipe.name,
+                        if validation.valid { "VALID" } else { "INVALID" },
+                        validation.step_count,
+                        validation.assertion_count
+                    );
+                    for e in &validation.errors {
+                        println!("  [ERROR] {e}");
+                    }
+                    for w in &validation.warnings {
+                        println!("  [WARN]  {w}");
+                    }
+                }
             }
         },
         Commands::Mcp => {

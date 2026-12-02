@@ -8,6 +8,7 @@ members = [
     "crates/mobitether-agent",
     "crates/mobitether-repro",
     "crates/mobitether-network",
+    "crates/mobitether-oracle",
     "crates/mobitether-cli",
 ]
 exclude = [
@@ -36,3 +37,4 @@ mobitether-adapter-ios = { path = "crates/mobitether-adapter-ios" }
 mobitether-agent = { path = "crates/mobitether-agent" }
 mobitether-repro = { path = "crates/mobitether-repro" }
 mobitether-network = { path = "crates/mobitether-network" }
+mobitether-oracle = { path = "crates/mobitether-oracle" }

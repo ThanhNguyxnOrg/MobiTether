@@ -22,7 +22,7 @@ import type {
   TrafficEvent,
 } from "../types";
 
-export type View = "workbench" | "repro" | "network" | "environment" | "tether";
+export type View = "workbench" | "repro" | "network" | "oracle" | "environment" | "tether";
 
 export type TimelineKind = "session" | "action" | "log" | "network" | "crash" | "export";
 

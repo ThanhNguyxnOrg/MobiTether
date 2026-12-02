@@ -114,6 +114,31 @@ fn read_network_events(limit: usize) -> Result<Vec<mobitether_network::TrafficEv
     .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn evaluate_oracle(
+    input: mobitether_oracle::OracleSessionInput,
+    assertions: Vec<mobitether_oracle::OracleAssertion>,
+) -> mobitether_oracle::OracleReport {
+    mobitether_oracle::evaluate_oracle(&input, &assertions)
+}
+
+#[tauri::command]
+fn audit_accessibility(nodes: Vec<mobitether_oracle::UiNode>) -> mobitether_oracle::A11yAuditReport {
+    mobitether_oracle::audit_accessibility(&nodes)
+}
+
+#[tauri::command]
+fn list_recipe_templates() -> Vec<mobitether_oracle::Recipe> {
+    mobitether_oracle::builtin_recipe_templates()
+}
+
+#[tauri::command]
+fn validate_recipe(recipe_json: String) -> Result<mobitether_oracle::RecipeValidation, String> {
+    mobitether_oracle::parse_and_validate_recipe(&recipe_json)
+        .map(|(_, v)| v)
+        .map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -128,6 +153,10 @@ pub fn run() {
             export_poc_bundle,
             apply_chaos_preset,
             read_network_events,
+            evaluate_oracle,
+            audit_accessibility,
+            list_recipe_templates,
+            validate_recipe,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MobiTether desktop application");

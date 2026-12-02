@@ -8,6 +8,7 @@ import {
   CircleCheck,
   Command,
   FileArchive,
+  FlaskConical,
   Info,
   Laptop,
   LayoutPanelLeft,
@@ -31,8 +32,9 @@ export const NAV: Array<{ id: View; label: string; icon: LucideIcon; shortcut: s
   { id: "workbench", label: "Workbench", icon: LayoutPanelLeft, shortcut: "1" },
   { id: "repro", label: "Repro & PoC Studio", icon: FileArchive, shortcut: "2" },
   { id: "network", label: "Network & Chaos Lab", icon: Network, shortcut: "3" },
-  { id: "environment", label: "Environment", icon: Stethoscope, shortcut: "4" },
-  { id: "tether", label: "Remote Mac Tether", icon: Laptop, shortcut: "5" },
+  { id: "oracle", label: "Oracle & Recipe Studio", icon: FlaskConical, shortcut: "4" },
+  { id: "environment", label: "Environment", icon: Stethoscope, shortcut: "5" },
+  { id: "tether", label: "Remote Mac Tether", icon: Laptop, shortcut: "6" },
 ];
 
 export function PlatformIcon({ device, className }: { device: Pick<Device, "platform">; className?: string }) {

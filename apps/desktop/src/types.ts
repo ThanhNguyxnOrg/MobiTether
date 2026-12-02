@@ -109,3 +109,81 @@ export interface TrafficEvent {
   tls_pinned: boolean;
   note: string | null;
 }
+
+export type OracleAssertion =
+  | { kind: "no_crashes" }
+  | { kind: "no_http_5xx" }
+  | { kind: "max_latency_ms"; max_ms: number; url_contains?: string | null }
+  | { kind: "log_contains"; pattern: string }
+  | { kind: "log_not_contains"; pattern: string }
+  | { kind: "traffic_url_seen"; url_contains: string; expected_status?: number | null }
+  | { kind: "realistic_poc_integrity" };
+
+export interface OracleSessionInput {
+  realistic_poc: boolean;
+  network_mock_active: boolean;
+  proxy_tampering_active: boolean;
+  logs: LogEntry[];
+  traffic: TrafficEvent[];
+}
+
+export interface AssertionOutcome {
+  assertion: OracleAssertion;
+  label: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface OracleReport {
+  passed: boolean;
+  passed_count: number;
+  failed_count: number;
+  results: AssertionOutcome[];
+}
+
+export interface UiNode {
+  id: string;
+  role: string;
+  label?: string | null;
+  text?: string | null;
+  clickable: boolean;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  screen: string;
+}
+
+export interface A11yIssue {
+  code: string;
+  severity: "error" | "warning";
+  screen: string;
+  node_id: string;
+  message: string;
+  remediation: string;
+}
+
+export interface A11yAuditReport {
+  passed: boolean;
+  total_nodes: number;
+  error_count: number;
+  warning_count: number;
+  issues: A11yIssue[];
+}
+
+export interface Recipe {
+  name: string;
+  description: string;
+  target_platform: string;
+  realistic_poc: boolean;
+  steps: Array<Record<string, unknown>>;
+  assertions: OracleAssertion[];
+}
+
+export interface RecipeValidation {
+  valid: boolean;
+  step_count: number;
+  assertion_count: number;
+  errors: string[];
+  warnings: string[];
+}
