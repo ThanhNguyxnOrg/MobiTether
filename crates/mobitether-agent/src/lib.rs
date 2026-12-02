@@ -56,7 +56,9 @@ fn verify_auth(headers: &HeaderMap, expected_token: &str) -> Result<(), StatusCo
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .ok_or(StatusCode::UNAUTHORIZED)?;
-    let provided = auth.strip_prefix("Bearer ").ok_or(StatusCode::UNAUTHORIZED)?;
+    let provided = auth
+        .strip_prefix("Bearer ")
+        .ok_or(StatusCode::UNAUTHORIZED)?;
     if provided == expected_token {
         Ok(())
     } else {
@@ -93,11 +95,15 @@ async fn boot_device(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<ActionResponse>, (StatusCode, String)> {
-    verify_auth(&headers, &state.pairing_token)
-        .map_err(|s| (s, "unauthorized".to_string()))?;
+    verify_auth(&headers, &state.pairing_token).map_err(|s| (s, "unauthorized".to_string()))?;
     IosAdapter::boot_simulator(&id)
         .await
-        .map(|msg| Json(ActionResponse { ok: true, message: msg }))
+        .map(|msg| {
+            Json(ActionResponse {
+                ok: true,
+                message: msg,
+            })
+        })
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))
 }
 
@@ -106,11 +112,15 @@ async fn shutdown_device(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<ActionResponse>, (StatusCode, String)> {
-    verify_auth(&headers, &state.pairing_token)
-        .map_err(|s| (s, "unauthorized".to_string()))?;
+    verify_auth(&headers, &state.pairing_token).map_err(|s| (s, "unauthorized".to_string()))?;
     IosAdapter::shutdown_simulator(&id)
         .await
-        .map(|msg| Json(ActionResponse { ok: true, message: msg }))
+        .map(|msg| {
+            Json(ActionResponse {
+                ok: true,
+                message: msg,
+            })
+        })
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))
 }
 
@@ -120,11 +130,15 @@ async fn open_deeplink(
     Path(id): Path<String>,
     Json(payload): Json<DeepLinkRequest>,
 ) -> Result<Json<ActionResponse>, (StatusCode, String)> {
-    verify_auth(&headers, &state.pairing_token)
-        .map_err(|s| (s, "unauthorized".to_string()))?;
+    verify_auth(&headers, &state.pairing_token).map_err(|s| (s, "unauthorized".to_string()))?;
     IosAdapter::open_deeplink(&id, &payload.url)
         .await
-        .map(|msg| Json(ActionResponse { ok: true, message: msg }))
+        .map(|msg| {
+            Json(ActionResponse {
+                ok: true,
+                message: msg,
+            })
+        })
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))
 }
 

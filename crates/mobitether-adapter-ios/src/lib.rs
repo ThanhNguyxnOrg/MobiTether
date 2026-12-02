@@ -30,7 +30,9 @@ pub enum IosError {
         #[source]
         source: serde_json::Error,
     },
-    #[error("iOS Simulator operations require macOS with Xcode (or a tethered BYOI Remote Mac Agent)")]
+    #[error(
+        "iOS Simulator operations require macOS with Xcode (or a tethered BYOI Remote Mac Agent)"
+    )]
     RequiresMacOs,
     #[error("io error: {0}")]
     Io(#[from] std::io::Error),
@@ -279,11 +281,10 @@ pub fn parse_go_ios_list_json(
     host_os: HostOs,
     doctor: Option<&DoctorReport>,
 ) -> Result<Vec<Device>> {
-    let parsed: GoIosListResponse =
-        serde_json::from_str(raw).map_err(|source| IosError::Json {
-            cmd: "ios list --details".to_string(),
-            source,
-        })?;
+    let parsed: GoIosListResponse = serde_json::from_str(raw).map_err(|source| IosError::Json {
+        cmd: "ios list --details".to_string(),
+        source,
+    })?;
 
     let devices = parsed
         .device_list

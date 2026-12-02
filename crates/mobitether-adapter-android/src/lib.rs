@@ -163,7 +163,10 @@ impl AndroidAdapter {
     /// Read recent Logcat lines with automatic crash / ANR tagging.
     pub async fn read_recent_logs(device_id: &str, limit: usize) -> Result<Vec<LogEntry>> {
         let limit_str = limit.clamp(1, 5000).to_string();
-        let output = run_adb(&["-s", device_id, "logcat", "-d", "-v", "time", "-t", &limit_str]).await?;
+        let output = run_adb(&[
+            "-s", device_id, "logcat", "-d", "-v", "time", "-t", &limit_str,
+        ])
+        .await?;
         Ok(parse_logcat_lines(&output))
     }
 
@@ -174,7 +177,12 @@ impl AndroidAdapter {
         record_mp4: Option<&Path>,
     ) -> Result<u32> {
         let mut cmd = std::process::Command::new("scrcpy");
-        cmd.args(["-s", device_id, "--window-title", &format!("MobiTether — {device_id}")]);
+        cmd.args([
+            "-s",
+            device_id,
+            "--window-title",
+            &format!("MobiTether — {device_id}"),
+        ]);
         if show_touches {
             cmd.arg("--show-touches");
         }
@@ -223,7 +231,8 @@ pub fn parse_adb_devices_output(
     let mut devices = Vec::new();
     for line in raw.lines() {
         let trimmed = line.trim();
-        if trimmed.is_empty() || trimmed.starts_with("List of devices") || trimmed.starts_with('*') {
+        if trimmed.is_empty() || trimmed.starts_with("List of devices") || trimmed.starts_with('*')
+        {
             continue;
         }
         let mut parts = trimmed.split_whitespace();
@@ -257,7 +266,8 @@ pub fn parse_adb_devices_output(
         };
 
         let name = model.unwrap_or_else(|| serial.to_string());
-        let capabilities = evaluate_capability_matrix(host_os, Platform::Android, kind, false, doctor);
+        let capabilities =
+            evaluate_capability_matrix(host_os, Platform::Android, kind, false, doctor);
 
         devices.push(Device {
             id: serial.to_string(),

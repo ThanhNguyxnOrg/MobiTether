@@ -28,13 +28,9 @@ pub fn evaluate_capability_matrix(
         .map(|key| {
             let (status, reason, remediation) = match platform {
                 Platform::Android => evaluate_android(key, device_kind, &has_tool),
-                Platform::Ios => evaluate_ios(
-                    key,
-                    host_os,
-                    device_kind,
-                    remote_mac_connected,
-                    &has_tool,
-                ),
+                Platform::Ios => {
+                    evaluate_ios(key, host_os, device_kind, remote_mac_connected, &has_tool)
+                }
             };
             CapabilityEntry {
                 key,

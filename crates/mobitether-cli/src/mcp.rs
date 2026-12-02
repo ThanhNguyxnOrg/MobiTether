@@ -305,7 +305,9 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
         "list_devices" => {
             let mut devices = AndroidAdapter::list_devices().await.unwrap_or_default();
             devices.extend(IosAdapter::list_devices().await);
-            if let (Some(url), Some(tok)) = (args["remote_url"].as_str(), args["remote_token"].as_str()) {
+            if let (Some(url), Some(tok)) =
+                (args["remote_url"].as_str(), args["remote_token"].as_str())
+            {
                 let client = RemoteAgentClient::new(url, tok);
                 if let Ok(remote_devs) = client.list_devices().await {
                     devices.extend(remote_devs);
@@ -323,7 +325,11 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
                 Some("emulator") => DeviceKind::Emulator,
                 Some("simulator") => DeviceKind::Simulator,
                 Some("physical") => DeviceKind::Physical,
-                _ => return Err("device_kind must be 'emulator', 'simulator', or 'physical'".to_string()),
+                _ => {
+                    return Err(
+                        "device_kind must be 'emulator', 'simulator', or 'physical'".to_string()
+                    )
+                }
             };
             let remote_mac = args["remote_mac"].as_bool().unwrap_or(false);
             let doctor = run_environment_doctor();
@@ -385,7 +391,11 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
                 Some("emulator") => DeviceKind::Emulator,
                 Some("simulator") => DeviceKind::Simulator,
                 Some("physical") => DeviceKind::Physical,
-                _ => return Err("device_kind must be 'emulator', 'simulator', or 'physical'".to_string()),
+                _ => {
+                    return Err(
+                        "device_kind must be 'emulator', 'simulator', or 'physical'".to_string()
+                    )
+                }
             };
             let realistic = args["realistic_poc"].as_bool().unwrap_or(true);
             let steps = args["steps"]
@@ -431,8 +441,8 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
                 artifact_paths,
                 redact_secrets: args["redact_secrets"].as_bool().unwrap_or(true),
             };
-            let exported = mobitether_repro::export_repro_bundle(&req, &out_zip)
-                .map_err(|e| e.to_string())?;
+            let exported =
+                mobitether_repro::export_repro_bundle(&req, &out_zip).map_err(|e| e.to_string())?;
             Ok(serde_json::to_value(exported).unwrap())
         }
         "apply_chaos_preset" => {
@@ -441,7 +451,10 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
                 Some("slow_3g") => mobitether_network::ChaosPreset::Slow3g,
                 Some("flaky_backend_500") => mobitether_network::ChaosPreset::FlakyBackend500,
                 Some("offline_drop") => mobitether_network::ChaosPreset::OfflineDrop,
-                _ => return Err("preset must be clean_realistic, slow_3g, flaky_backend_500, or offline_drop".to_string()),
+                _ => return Err(
+                    "preset must be clean_realistic, slow_3g, flaky_backend_500, or offline_drop"
+                        .to_string(),
+                ),
             };
             let rules_path = PathBuf::from(
                 args["rules_path"]
@@ -469,10 +482,12 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
                     .as_str()
                     .unwrap_or(".mobitether/network/events.jsonl"),
             );
-            let traffic = mobitether_network::read_traffic_events(&events_path, 500)
-                .unwrap_or_default();
+            let traffic =
+                mobitether_network::read_traffic_events(&events_path, 500).unwrap_or_default();
             let realistic_poc = args["realistic_poc"].as_bool().unwrap_or(true);
-            let network_mock_active = args["network_mock_active"].as_bool().unwrap_or(!realistic_poc);
+            let network_mock_active = args["network_mock_active"]
+                .as_bool()
+                .unwrap_or(!realistic_poc);
             let proxy_tampering_active = args["proxy_tampering_active"].as_bool().unwrap_or(false);
             let max_latency_ms = args["max_latency_ms"].as_u64().unwrap_or(2000);
             let input = mobitether_oracle::OracleSessionInput {

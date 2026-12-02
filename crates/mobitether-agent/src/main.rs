@@ -27,7 +27,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or_else(|| format!("mt_{}", Uuid::new_v4().simple()));
 
     let listener = TcpListener::bind(&args.bind).await?;
-    println!("MobiTether BYOI Remote Agent listening on http://{}", args.bind);
+    println!(
+        "MobiTether BYOI Remote Agent listening on http://{}",
+        args.bind
+    );
     println!("Pairing Token : {token}");
     println!("Security Note : Keep this agent on localhost/SSH tunnel, LAN, Tailscale, or WireGuard — never expose directly to the public Internet.");
 

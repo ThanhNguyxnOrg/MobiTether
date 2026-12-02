@@ -2,18 +2,36 @@ use mobitether_domain::{LogEntry, ReproBundleManifest, SessionMode, TimelineEven
 
 use crate::redact::redact_sensitive_text;
 
+/// Everything the report renderer needs.
+///
+/// Grouped into one struct because the renderer takes eight inputs; a long
+/// positional signature made call sites unreadable and easy to mis-order.
+#[derive(Debug, Clone, Copy)]
+pub struct ReportInput<'a> {
+    pub title: &'a str,
+    pub summary: Option<&'a str>,
+    pub expected_vs_actual: Option<(&'a str, &'a str)>,
+    pub manifest: &'a ReproBundleManifest,
+    pub events: &'a [TimelineEvent],
+    pub logs: &'a [LogEntry],
+    pub artifacts: &'a [String],
+    pub redact_secrets: bool,
+}
+
 /// Renders a security-triage & QA-ready Markdown report (`poc-report.md`)
 /// synchronized to the session's relative timestamps.
-pub fn render_poc_markdown_report(
-    title: &str,
-    summary: Option<&str>,
-    expected_vs_actual: Option<(&str, &str)>,
-    manifest: &ReproBundleManifest,
-    events: &[TimelineEvent],
-    logs: &[LogEntry],
-    artifacts: &[String],
-    redact_secrets: bool,
-) -> String {
+pub fn render_poc_markdown_report(input: &ReportInput<'_>) -> String {
+    let ReportInput {
+        title,
+        summary,
+        expected_vs_actual,
+        manifest,
+        events,
+        logs,
+        artifacts,
+        redact_secrets,
+    } = *input;
+
     let mut md = String::new();
 
     md.push_str(&format!("# {}\n\n", title));
@@ -32,11 +50,19 @@ pub fn render_poc_markdown_report(
     md.push_str(&format!("- **Session Mode**: `{}`\n", mode_label));
     md.push_str(&format!(
         "- **Network Mocking**: `{}`\n",
-        if manifest.network_mock_active { "ON" } else { "OFF" }
+        if manifest.network_mock_active {
+            "ON"
+        } else {
+            "OFF"
+        }
     ));
     md.push_str(&format!(
         "- **Proxy Tampering**: `{}`\n",
-        if manifest.proxy_tampering_active { "ON" } else { "OFF" }
+        if manifest.proxy_tampering_active {
+            "ON"
+        } else {
+            "OFF"
+        }
     ));
     md.push_str(&format!(
         "- **Captured At (UTC)**: `{}`\n\n",
@@ -46,7 +72,10 @@ pub fn render_poc_markdown_report(
     // Environment Metadata
     md.push_str("## 2. Affected Environment\n\n");
     md.push_str("| Field | Value |\n| :--- | :--- |\n");
-    md.push_str(&format!("| **Platform** | `{:?}` ({:?}) |\n", manifest.platform, manifest.device_kind));
+    md.push_str(&format!(
+        "| **Platform** | `{:?}` ({:?}) |\n",
+        manifest.platform, manifest.device_kind
+    ));
     md.push_str(&format!("| **Device** | `{}` |\n", manifest.device_name));
     md.push_str(&format!(
         "| **OS Version** | `{}` |\n",
@@ -54,13 +83,19 @@ pub fn render_poc_markdown_report(
     ));
     md.push_str(&format!(
         "| **App Identifier** | `{}` |\n",
-        manifest.app_identifier.as_deref().unwrap_or("Not specified")
+        manifest
+            .app_identifier
+            .as_deref()
+            .unwrap_or("Not specified")
     ));
     md.push_str(&format!(
         "| **App Version** | `{}` |\n",
         manifest.app_version.as_deref().unwrap_or("Not specified")
     ));
-    md.push_str(&format!("| **Host OS** | `{}` |\n\n", manifest.host_os.label()));
+    md.push_str(&format!(
+        "| **Host OS** | `{}` |\n\n",
+        manifest.host_os.label()
+    ));
 
     if let Some((expected, actual)) = expected_vs_actual {
         md.push_str("## 3. Expected vs. Observed Impact\n\n");
@@ -74,7 +109,9 @@ pub fn render_poc_markdown_report(
         md.push_str("_No timeline events recorded._\n\n");
     } else {
         let base_ts = manifest.created_at;
-        md.push_str("| Video Offset | Kind | Severity | Event |\n| :---: | :---: | :---: | :--- |\n");
+        md.push_str(
+            "| Video Offset | Kind | Severity | Event |\n| :---: | :---: | :---: | :--- |\n",
+        );
         for ev in events {
             let delta = (ev.timestamp - base_ts).num_milliseconds().max(0);
             let mins = delta / 60_000;

@@ -81,10 +81,7 @@ pub fn default_oracle_assertions() -> Vec<OracleAssertion> {
     ]
 }
 
-pub fn evaluate_oracle(
-    input: &OracleSessionInput,
-    assertions: &[OracleAssertion],
-) -> OracleReport {
+pub fn evaluate_oracle(input: &OracleSessionInput, assertions: &[OracleAssertion]) -> OracleReport {
     let mut results = Vec::with_capacity(assertions.len());
 
     for assertion in assertions {
@@ -117,7 +114,10 @@ pub fn evaluate_oracle(
                     .collect();
                 let passed = bad.is_empty();
                 let detail = if passed {
-                    format!("0 HTTP 5xx responses across {} requests.", input.traffic.len())
+                    format!(
+                        "0 HTTP 5xx responses across {} requests.",
+                        input.traffic.len()
+                    )
                 } else {
                     format!(
                         "{} HTTP 5xx response(s) — first: {} {} ({})",
@@ -188,8 +188,15 @@ pub fn evaluate_oracle(
                 });
                 let passed = matched.is_some();
                 let detail = match matched {
-                    Some(l) => format!("Matched in [{}]: {}", l.tag, l.message.chars().take(100).collect::<String>()),
-                    None => format!("Pattern \"{pattern}\" not found in {} log lines.", input.logs.len()),
+                    Some(l) => format!(
+                        "Matched in [{}]: {}",
+                        l.tag,
+                        l.message.chars().take(100).collect::<String>()
+                    ),
+                    None => format!(
+                        "Pattern \"{pattern}\" not found in {} log lines.",
+                        input.logs.len()
+                    ),
                 };
                 AssertionOutcome {
                     assertion: assertion.clone(),
@@ -206,8 +213,15 @@ pub fn evaluate_oracle(
                 });
                 let passed = matched.is_none();
                 let detail = match matched {
-                    None => format!("Forbidden pattern \"{pattern}\" absent across {} log lines.", input.logs.len()),
-                    Some(l) => format!("Found forbidden pattern in [{}]: {}", l.tag, l.message.chars().take(100).collect::<String>()),
+                    None => format!(
+                        "Forbidden pattern \"{pattern}\" absent across {} log lines.",
+                        input.logs.len()
+                    ),
+                    Some(l) => format!(
+                        "Found forbidden pattern in [{}]: {}",
+                        l.tag,
+                        l.message.chars().take(100).collect::<String>()
+                    ),
                 };
                 AssertionOutcome {
                     assertion: assertion.clone(),
@@ -227,7 +241,10 @@ pub fn evaluate_oracle(
                 });
                 let passed = found.is_some();
                 let detail = match found {
-                    Some(t) => format!("Observed {} {} -> HTTP {} ({} ms).", t.method, t.url, t.status, t.duration_ms),
+                    Some(t) => format!(
+                        "Observed {} {} -> HTTP {} ({} ms).",
+                        t.method, t.url, t.status, t.duration_ms
+                    ),
                     None => format!(
                         "No request matching \"{url_contains}\"{} seen in {} traffic events.",
                         expected_status
@@ -247,14 +264,16 @@ pub fn evaluate_oracle(
                 let passed = input.realistic_poc
                     && !input.network_mock_active
                     && !input.proxy_tampering_active;
-                let detail = if passed {
-                    "Verified Realistic PoC conditions: Network Mock OFF, Proxy Tampering OFF.".to_string()
-                } else {
-                    format!(
+                let detail =
+                    if passed {
+                        "Verified Realistic PoC conditions: Network Mock OFF, Proxy Tampering OFF."
+                            .to_string()
+                    } else {
+                        format!(
                         "Not clean Realistic PoC (realistic_poc={}, mock={}, proxy_tampering={}).",
                         input.realistic_poc, input.network_mock_active, input.proxy_tampering_active
                     )
-                };
+                    };
                 AssertionOutcome {
                     assertion: assertion.clone(),
                     label: "Realistic PoC Integrity (No Mock / No Tampering)".to_string(),
@@ -355,8 +374,16 @@ pub fn audit_accessibility(nodes: &[UiNode]) -> A11yAuditReport {
         }
 
         if node.clickable {
-            let has_label = node.label.as_deref().map(|s| !s.trim().is_empty()).unwrap_or(false);
-            let has_text = node.text.as_deref().map(|s| !s.trim().is_empty()).unwrap_or(false);
+            let has_label = node
+                .label
+                .as_deref()
+                .map(|s| !s.trim().is_empty())
+                .unwrap_or(false);
+            let has_text = node
+                .text
+                .as_deref()
+                .map(|s| !s.trim().is_empty())
+                .unwrap_or(false);
 
             if !has_label && !has_text {
                 issues.push(A11yIssue {
@@ -419,9 +446,15 @@ pub fn audit_accessibility(nodes: &[UiNode]) -> A11yAuditReport {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum RecipeStep {
-    OpenDeeplink { url: String },
-    WaitMs { ms: u64 },
-    ApplyChaosPreset { preset: ChaosPreset },
+    OpenDeeplink {
+        url: String,
+    },
+    WaitMs {
+        ms: u64,
+    },
+    ApplyChaosPreset {
+        preset: ChaosPreset,
+    },
     CaptureLogs {
         #[serde(default = "default_limit")]
         limit: usize,
@@ -430,8 +463,13 @@ pub enum RecipeStep {
         #[serde(default = "default_limit")]
         limit: usize,
     },
-    TakeScreenshot { out_path: String },
-    ExportPocBundle { title: String, out_zip: String },
+    TakeScreenshot {
+        out_path: String,
+    },
+    ExportPocBundle {
+        title: String,
+        out_zip: String,
+    },
 }
 
 fn default_limit() -> usize {
@@ -507,7 +545,11 @@ pub fn validate_recipe(recipe: &Recipe) -> RecipeValidation {
                 }
             }
             RecipeStep::WaitMs { ms } if *ms > 60_000 => {
-                warnings.push(format!("Step {}: wait_ms={}ms (>60s) may slow down CI runs.", idx + 1, ms));
+                warnings.push(format!(
+                    "Step {}: wait_ms={}ms (>60s) may slow down CI runs.",
+                    idx + 1,
+                    ms
+                ));
             }
             _ => {}
         }
@@ -522,7 +564,9 @@ pub fn validate_recipe(recipe: &Recipe) -> RecipeValidation {
     }
 }
 
-pub fn parse_and_validate_recipe(json_str: &str) -> Result<(Recipe, RecipeValidation), OracleError> {
+pub fn parse_and_validate_recipe(
+    json_str: &str,
+) -> Result<(Recipe, RecipeValidation), OracleError> {
     let recipe: Recipe = serde_json::from_str(json_str)?;
     let validation = validate_recipe(&recipe);
     Ok((recipe, validation))

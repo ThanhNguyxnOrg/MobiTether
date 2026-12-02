@@ -170,16 +170,16 @@ pub fn export_repro_bundle(req: &BundleBuildRequest, out_zip: &Path) -> Result<E
         _ => None,
     };
 
-    let markdown = render_poc_markdown_report(
-        &req.title,
-        req.summary.as_deref(),
+    let markdown = render_poc_markdown_report(&report::ReportInput {
+        title: &req.title,
+        summary: req.summary.as_deref(),
         expected_vs_actual,
-        &manifest,
-        &events,
-        &req.logs,
-        &attached_names,
-        req.redact_secrets,
-    );
+        manifest: &manifest,
+        events: &events,
+        logs: &req.logs,
+        artifacts: &attached_names,
+        redact_secrets: req.redact_secrets,
+    });
 
     if let Some(parent) = out_zip.parent() {
         if !parent.as_os_str().is_empty() {
@@ -277,7 +277,9 @@ mod tests {
 
         let req = BundleBuildRequest {
             title: "Auth Flow State Issue on iOS Client".to_string(),
-            summary: Some("Demonstrates reproducible client behavior under realistic conditions.".to_string()),
+            summary: Some(
+                "Demonstrates reproducible client behavior under realistic conditions.".to_string(),
+            ),
             expected: Some("Client rejects expired auth state.".to_string()),
             actual_impact: Some("Client enters inconsistent session state.".to_string()),
             mode: SessionMode::RealisticPoc,

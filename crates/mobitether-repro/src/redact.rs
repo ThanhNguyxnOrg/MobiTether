@@ -33,7 +33,14 @@ fn redact_line(line: &str) -> String {
     current = redact_jwts(&current);
 
     // Redact common key=value or "key": "value" patterns.
-    for key in ["token", "access_token", "refresh_token", "password", "secret", "api_key"] {
+    for key in [
+        "token",
+        "access_token",
+        "refresh_token",
+        "password",
+        "secret",
+        "api_key",
+    ] {
         current = redact_kv_key(&current, key);
     }
 
@@ -80,7 +87,9 @@ fn redact_kv_key(s: &str, key: &str) -> String {
     if let Some(pos) = lower.find(&pattern) {
         let val_start = pos + pattern.len();
         let val_end = s[val_start..]
-            .find(|c: char| c.is_whitespace() || c == '&' || c == '"' || c == '\'' || c == ',' || c == ';')
+            .find(|c: char| {
+                c.is_whitespace() || c == '&' || c == '"' || c == '\'' || c == ',' || c == ';'
+            })
             .map(|rel| val_start + rel)
             .unwrap_or(s.len());
         return format!("{}[REDACTED]{}", &s[..val_start], &s[val_end..]);

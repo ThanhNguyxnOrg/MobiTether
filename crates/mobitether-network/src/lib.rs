@@ -74,7 +74,9 @@ impl ChaosPreset {
                 delay_ms: 150,
                 drop_connection: false,
                 mock_status: Some(500),
-                mock_body: Some(r#"{"error":"injected_500","source":"mobitether-chaos"}"#.to_string()),
+                mock_body: Some(
+                    r#"{"error":"injected_500","source":"mobitether-chaos"}"#.to_string(),
+                ),
                 mock_content_type: Some("application/json".to_string()),
             }],
             Self::OfflineDrop => vec![NetworkRule {

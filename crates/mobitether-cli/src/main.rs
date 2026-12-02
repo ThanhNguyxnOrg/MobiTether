@@ -396,10 +396,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             for entry in &logs {
                 let flag = if entry.is_crash { "[CRASH] " } else { "" };
-                println!(
-                    "{}{:?}/{}: {}",
-                    flag, entry.level, entry.tag, entry.message
-                );
+                println!("{}{:?}/{}: {}", flag, entry.level, entry.tag, entry.message);
             }
         }
         Commands::Repro { action } => match action {
@@ -456,7 +453,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Commands::Network { action } => match action {
             NetworkAction::Preset { preset, rules } => {
                 let mapped = match preset {
-                    CliChaosPreset::CleanRealistic => mobitether_network::ChaosPreset::CleanRealistic,
+                    CliChaosPreset::CleanRealistic => {
+                        mobitether_network::ChaosPreset::CleanRealistic
+                    }
                     CliChaosPreset::Slow3g => mobitether_network::ChaosPreset::Slow3g,
                     CliChaosPreset::FlakyBackend500 => {
                         mobitether_network::ChaosPreset::FlakyBackend500
@@ -478,9 +477,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 events,
             } => {
                 let pid = mobitether_network::spawn_mitmdump(port, &addon, &rules, &events)?;
-                println!(
-                    "Started mitmdump Network & Chaos Lab sidecar (pid={pid}) on port {port}"
-                );
+                println!("Started mitmdump Network & Chaos Lab sidecar (pid={pid}) on port {port}");
             }
             NetworkAction::ExportHar {
                 events,
@@ -499,8 +496,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 realistic_poc,
                 json,
             } => {
-                let traffic = mobitether_network::read_traffic_events(&events, 500)
-                    .unwrap_or_default();
+                let traffic =
+                    mobitether_network::read_traffic_events(&events, 500).unwrap_or_default();
                 let input = mobitether_oracle::OracleSessionInput {
                     realistic_poc,
                     network_mock_active: !realistic_poc,
@@ -568,7 +565,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     println!(
                         "- {} [{}] ({} steps, {} assertions): {}",
                         tpl.name,
-                        if tpl.realistic_poc { "Realistic PoC" } else { "Standard/Chaos" },
+                        if tpl.realistic_poc {
+                            "Realistic PoC"
+                        } else {
+                            "Standard/Chaos"
+                        },
                         tpl.steps.len(),
                         tpl.assertions.len(),
                         tpl.description
@@ -581,7 +582,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .find(|t| t.name == template)
                     .ok_or_else(|| format!("unknown template: {template}"))?;
                 std::fs::write(&out, serde_json::to_string_pretty(&found)?)?;
-                println!("Wrote recipe template \"{}\" -> {}", found.name, out.display());
+                println!(
+                    "Wrote recipe template \"{}\" -> {}",
+                    found.name,
+                    out.display()
+                );
             }
             RecipeAction::Validate { file, json } => {
                 let raw = std::fs::read_to_string(&file)?;
