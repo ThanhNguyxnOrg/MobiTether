@@ -1,0 +1,296 @@
+use std::path::PathBuf;
+
+use mobitether_adapter_android::AndroidAdapter;
+use mobitether_adapter_ios::IosAdapter;
+use mobitether_agent::RemoteAgentClient;
+use mobitether_core::{evaluate_capability_matrix, run_environment_doctor};
+use mobitether_domain::{DeviceKind, HostOs, Platform};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+#[derive(Deserialize)]
+struct JsonRpcRequest {
+    #[allow(dead_code)]
+    jsonrpc: Option<String>,
+    id: Option<Value>,
+    method: String,
+    #[serde(default)]
+    params: Value,
+}
+
+#[derive(Serialize)]
+struct JsonRpcResponse {
+    jsonrpc: &'static str,
+    id: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    result: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<JsonRpcError>,
+}
+
+#[derive(Serialize)]
+struct JsonRpcError {
+    code: i32,
+    message: String,
+}
+
+/// Runs a standards-compliant Model Context Protocol (MCP) JSON-RPC 2.0 server over stdio.
+/// Compatible with Claude Code, Cursor, Codex, Windsurf, and Antigravity.
+pub async fn run_mcp_stdio_server() -> Result<(), Box<dyn std::error::Error>> {
+    let stdin = BufReader::new(tokio::io::stdin());
+    let mut stdout = tokio::io::stdout();
+    let mut lines = stdin.lines();
+
+    while let Some(line) = lines.next_line().await? {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let req: JsonRpcRequest = match serde_json::from_str(trimmed) {
+            Ok(r) => r,
+            Err(e) => {
+                let err = JsonRpcResponse {
+                    jsonrpc: "2.0",
+                    id: Value::Null,
+                    result: None,
+                    error: Some(JsonRpcError {
+                        code: -32700,
+                        message: format!("parse error: {e}"),
+                    }),
+                };
+                write_json_line(&mut stdout, &err).await?;
+                continue;
+            }
+        };
+
+        // Notifications (no id) do not require a response.
+        let Some(id) = req.id else {
+            continue;
+        };
+
+        let response = match req.method.as_str() {
+            "initialize" => JsonRpcResponse {
+                jsonrpc: "2.0",
+                id,
+                result: Some(json!({
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": { "tools": {} },
+                    "serverInfo": {
+                        "name": "mobitether",
+                        "version": env!("CARGO_PKG_VERSION")
+                    }
+                })),
+                error: None,
+            },
+            "tools/list" => JsonRpcResponse {
+                jsonrpc: "2.0",
+                id,
+                result: Some(json!({ "tools": tool_definitions() })),
+                error: None,
+            },
+            "tools/call" => {
+                let name = req.params["name"].as_str().unwrap_or_default();
+                let args = &req.params["arguments"];
+                match dispatch_tool(name, args).await {
+                    Ok(payload) => JsonRpcResponse {
+                        jsonrpc: "2.0",
+                        id,
+                        result: Some(json!({
+                            "content": [{
+                                "type": "text",
+                                "text": serde_json::to_string_pretty(&payload).unwrap_or_default()
+                            }]
+                        })),
+                        error: None,
+                    },
+                    Err(msg) => JsonRpcResponse {
+                        jsonrpc: "2.0",
+                        id,
+                        result: Some(json!({
+                            "isError": true,
+                            "content": [{ "type": "text", "text": msg }]
+                        })),
+                        error: None,
+                    },
+                }
+            }
+            other => JsonRpcResponse {
+                jsonrpc: "2.0",
+                id,
+                result: None,
+                error: Some(JsonRpcError {
+                    code: -32601,
+                    message: format!("method not found: {other}"),
+                }),
+            },
+        };
+
+        write_json_line(&mut stdout, &response).await?;
+    }
+
+    Ok(())
+}
+
+async fn write_json_line<T: Serialize>(
+    stdout: &mut tokio::io::Stdout,
+    val: &T,
+) -> Result<(), std::io::Error> {
+    let mut s = serde_json::to_string(val).unwrap_or_else(|_| "{}".to_string());
+    s.push('\n');
+    stdout.write_all(s.as_bytes()).await?;
+    stdout.flush().await
+}
+
+fn tool_definitions() -> Value {
+    json!([
+        {
+            "name": "doctor",
+            "description": "Run MobiTether Environment Doctor to verify Android, iOS local/USB, Network Lab, and BYOI Remote Tether readiness.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "list_devices",
+            "description": "List all connected Android devices/emulators, local/USB iOS devices, and optional BYOI Remote Mac iOS simulators.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "remote_url": { "type": "string", "description": "Optional BYOI Remote Mac Agent base URL (e.g. http://100.64.0.5:9470)" },
+                    "remote_token": { "type": "string", "description": "Optional pairing token for the BYOI Remote Mac Agent" }
+                }
+            }
+        },
+        {
+            "name": "evaluate_capabilities",
+            "description": "Return the Honest Capability Matrix for a target platform and device kind.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["platform", "device_kind"],
+                "properties": {
+                    "platform": { "type": "string", "enum": ["android", "ios"] },
+                    "device_kind": { "type": "string", "enum": ["emulator", "simulator", "physical"] },
+                    "remote_mac": { "type": "boolean" }
+                }
+            }
+        },
+        {
+            "name": "open_deeplink",
+            "description": "Open a URL scheme or deep link on an Android device or iOS Simulator.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["platform", "device_id", "url"],
+                "properties": {
+                    "platform": { "type": "string", "enum": ["android", "ios"] },
+                    "device_id": { "type": "string" },
+                    "url": { "type": "string" }
+                }
+            }
+        },
+        {
+            "name": "read_android_logs",
+            "description": "Read recent Android Logcat lines with automatic crash/ANR tagging.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["device_id"],
+                "properties": {
+                    "device_id": { "type": "string" },
+                    "limit": { "type": "integer", "default": 100 }
+                }
+            }
+        },
+        {
+            "name": "take_screenshot",
+            "description": "Capture a PNG screenshot from an Android device, iOS Simulator, or USB iPhone.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["platform", "device_id", "out_path"],
+                "properties": {
+                    "platform": { "type": "string", "enum": ["android", "ios"] },
+                    "device_id": { "type": "string" },
+                    "out_path": { "type": "string" },
+                    "is_simulator": { "type": "boolean", "default": false }
+                }
+            }
+        }
+    ])
+}
+
+async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
+    match name {
+        "doctor" => Ok(serde_json::to_value(run_environment_doctor()).unwrap()),
+        "list_devices" => {
+            let mut devices = AndroidAdapter::list_devices().await.unwrap_or_default();
+            devices.extend(IosAdapter::list_devices().await);
+            if let (Some(url), Some(tok)) = (args["remote_url"].as_str(), args["remote_token"].as_str()) {
+                let client = RemoteAgentClient::new(url, tok);
+                if let Ok(remote_devs) = client.list_devices().await {
+                    devices.extend(remote_devs);
+                }
+            }
+            Ok(serde_json::to_value(devices).unwrap())
+        }
+        "evaluate_capabilities" => {
+            let platform = match args["platform"].as_str() {
+                Some("android") => Platform::Android,
+                Some("ios") => Platform::Ios,
+                _ => return Err("platform must be 'android' or 'ios'".to_string()),
+            };
+            let kind = match args["device_kind"].as_str() {
+                Some("emulator") => DeviceKind::Emulator,
+                Some("simulator") => DeviceKind::Simulator,
+                Some("physical") => DeviceKind::Physical,
+                _ => return Err("device_kind must be 'emulator', 'simulator', or 'physical'".to_string()),
+            };
+            let remote_mac = args["remote_mac"].as_bool().unwrap_or(false);
+            let doctor = run_environment_doctor();
+            let matrix = evaluate_capability_matrix(
+                HostOs::current(),
+                platform,
+                kind,
+                remote_mac,
+                Some(&doctor),
+            );
+            Ok(serde_json::to_value(matrix).unwrap())
+        }
+        "open_deeplink" => {
+            let platform = args["platform"].as_str().unwrap_or_default();
+            let device_id = args["device_id"].as_str().ok_or("missing device_id")?;
+            let url = args["url"].as_str().ok_or("missing url")?;
+            let out = match platform {
+                "android" => AndroidAdapter::open_deeplink(device_id, url)
+                    .await
+                    .map_err(|e| e.to_string())?,
+                "ios" => IosAdapter::open_deeplink(device_id, url)
+                    .await
+                    .map_err(|e| e.to_string())?,
+                _ => return Err("platform must be 'android' or 'ios'".to_string()),
+            };
+            Ok(json!({ "ok": true, "output": out }))
+        }
+        "read_android_logs" => {
+            let device_id = args["device_id"].as_str().ok_or("missing device_id")?;
+            let limit = args["limit"].as_u64().unwrap_or(100) as usize;
+            let logs = AndroidAdapter::read_recent_logs(device_id, limit)
+                .await
+                .map_err(|e| e.to_string())?;
+            Ok(serde_json::to_value(logs).unwrap())
+        }
+        "take_screenshot" => {
+            let platform = args["platform"].as_str().unwrap_or_default();
+            let device_id = args["device_id"].as_str().ok_or("missing device_id")?;
+            let out_path = PathBuf::from(args["out_path"].as_str().ok_or("missing out_path")?);
+            let is_sim = args["is_simulator"].as_bool().unwrap_or(false);
+            let cap = match platform {
+                "android" => AndroidAdapter::screenshot(device_id, &out_path)
+                    .await
+                    .map_err(|e| e.to_string())?,
+                "ios" => IosAdapter::screenshot(device_id, &out_path, is_sim)
+                    .await
+                    .map_err(|e| e.to_string())?,
+                _ => return Err("platform must be 'android' or 'ios'".to_string()),
+            };
+            Ok(serde_json::to_value(cap).unwrap())
+        }
+        other => Err(format!("unknown tool: {other}")),
+    }
+}

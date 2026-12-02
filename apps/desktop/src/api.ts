@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { CapabilityMatrix, DeviceKind, DoctorReport, Platform } from "./types";
+import type { CapabilityMatrix, Device, DeviceKind, DoctorReport, LogEntry, Platform } from "./types";
 
 function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -9,12 +9,12 @@ export async function runDoctor(): Promise<DoctorReport> {
   if (isTauriRuntime()) {
     return invoke<DoctorReport>("run_doctor");
   }
-  // Browser-only preview fallback when running `pnpm dev` outside Tauri
   return {
     host_os: "windows",
     generated_at: new Date().toISOString(),
     android_ready: true,
     ios_local_ready: false,
+    ios_usb_ready: true,
     network_lab_ready: false,
     remote_tether_ready: true,
     checks: [
@@ -36,6 +36,16 @@ export async function runDoctor(): Promise<DoctorReport> {
         status: "available",
         executable_path: "C:\\Tools\\scrcpy\\scrcpy.exe",
         version: "scrcpy 3.1",
+        remediation: null,
+      },
+      {
+        id: "go-ios",
+        name: "go-ios (Cross-Platform iPhone USB, MIT)",
+        category: "iOS",
+        required_for: ["No-Mac physical iPhone USB control on Windows/Linux"],
+        status: "available",
+        executable_path: "C:\\Tools\\go-ios\\ios.exe",
+        version: "go-ios v1.0.174",
         remediation: null,
       },
       {
@@ -109,13 +119,13 @@ export async function evaluateCapabilities(
           : null,
       },
       {
-        key: "app_install",
-        label: "App Install & Launch (APK/AAB / IPA/.app)",
+        key: "screen_mirror",
+        label: "Live Screen Mirror & Mouse/Keyboard Control",
         status: iosBlocked ? "remote_mac_required" : "supported",
         reason: iosBlocked
-          ? "Requires macOS with Xcode or BYOI Remote Mac Agent."
-          : "Install, launch, terminate, and clear data supported.",
-        remediation: iosBlocked ? "Connect a user-owned Mac via BYOI Remote Tether." : null,
+          ? "Requires BYOI Remote Mac Agent for iOS Simulator streaming."
+          : "Interactive desktop mouse/keyboard control & uncut PoC MP4 recording.",
+        remediation: null,
       },
       {
         key: "network_inspect",
@@ -123,9 +133,65 @@ export async function evaluateCapabilities(
         status: iosBlocked ? "remote_mac_required" : "requires_debug_build",
         reason: iosBlocked
           ? "Requires BYOI Remote Mac Agent for Simulator proxy."
-          : "HTTPS inspection requires trusted user CA and unpinned debug build. Pinned traffic is flagged explicitly.",
-        remediation: "Use a debug build with user CA enabled.",
+          : "HTTPS inspection requires trusted user CA and unpinned debug build. Pinned/MTProto traffic is flagged honestly.",
+        remediation: "Use Realistic PoC Mode (Mock OFF) when submitting security triage videos.",
       },
     ],
   };
+}
+
+export async function listDevices(
+  remoteUrl?: string,
+  remoteToken?: string,
+): Promise<Device[]> {
+  if (isTauriRuntime()) {
+    return invoke<Device[]>("list_devices", {
+      remoteUrl: remoteUrl || null,
+      remoteToken: remoteToken || null,
+    });
+  }
+  return [];
+}
+
+export async function openDeeplink(
+  platform: Platform,
+  deviceId: string,
+  url: string,
+): Promise<string> {
+  if (isTauriRuntime()) {
+    return invoke<string>("open_deeplink", { platform, deviceId, url });
+  }
+  return `[preview] Dispatched ${url} to ${platform}:${deviceId}`;
+}
+
+export async function spawnAndroidMirror(
+  deviceId: string,
+  showTouches: boolean,
+  recordPath?: string,
+): Promise<number> {
+  if (isTauriRuntime()) {
+    return invoke<number>("spawn_android_mirror", {
+      deviceId,
+      showTouches,
+      recordPath: recordPath || null,
+    });
+  }
+  return 0;
+}
+
+export async function readAndroidLogs(deviceId: string, limit = 100): Promise<LogEntry[]> {
+  if (isTauriRuntime()) {
+    return invoke<LogEntry[]>("read_android_logs", { deviceId, limit });
+  }
+  return [];
+}
+
+export async function probeRemoteAgent(
+  remoteUrl: string,
+  remoteToken: string,
+): Promise<DoctorReport> {
+  if (isTauriRuntime()) {
+    return invoke<DoctorReport>("probe_remote_agent", { remoteUrl, remoteToken });
+  }
+  throw new Error("Remote agent probe runs inside the native Tauri desktop app.");
 }

@@ -3,25 +3,37 @@ import {
   Activity,
   CheckCircle2,
   Cpu,
+  ExternalLink,
   Laptop,
-  Network,
+  MonitorPlay,
   RefreshCw,
   ShieldAlert,
+  ShieldCheck,
   Smartphone,
   Terminal,
   Wifi,
   XCircle,
 } from "lucide-react";
-import { evaluateCapabilities, runDoctor } from "./api";
+import {
+  evaluateCapabilities,
+  listDevices,
+  openDeeplink,
+  probeRemoteAgent,
+  readAndroidLogs,
+  runDoctor,
+  spawnAndroidMirror,
+} from "./api";
 import type {
   CapabilityMatrix,
   CapabilityStatus,
+  Device,
   DeviceKind,
   DoctorReport,
+  LogEntry,
   Platform,
 } from "./types";
 
-type NavSection = "doctor" | "matrix" | "tether" | "roadmap";
+type NavSection = "devices" | "doctor" | "matrix" | "tether";
 
 const REMOTE_METHODS = [
   {
@@ -46,12 +58,12 @@ const REMOTE_METHODS = [
     name: "SSH / Custom Agent",
     badge: "Server",
     when: "Dedicated Mac mini / Mac Studio server",
-    req: "SSH key tunnel + `mobitether-agent` pairing token",
+    req: "SSH tunnel (`ssh -L 9470:127.0.0.1:9470`) + pairing token",
   },
   {
     name: "My Cloud Mac",
     badge: "BYO Cloud",
-    when: "User-rented Mac instance (MacStadium, AWS, etc.)",
+    when: "User-rented Mac instance",
     req: "User installs `mobitether-agent` on their own rented Mac",
   },
 ];
@@ -74,32 +86,107 @@ function statusStyle(status: CapabilityStatus): string {
 }
 
 export function App() {
-  const [section, setSection] = useState<NavSection>("doctor");
+  const [section, setSection] = useState<NavSection>("devices");
   const [doctor, setDoctor] = useState<DoctorReport | null>(null);
   const [loadingDoctor, setLoadingDoctor] = useState(false);
 
+  // Dual-platform devices & PoC control state
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string>("");
+  const [deeplinkUrl, setDeeplinkUrl] = useState("tg://resolve?domain=telegram");
+  const [pocRealisticMode, setPocRealisticMode] = useState(true);
+  const [pocRecordPath, setPocRecordPath] = useState("");
+  const [actionBanner, setActionBanner] = useState<string | null>(null);
+  const [logs, setLogs] = useState<LogEntry[]>([]);
+
+  // Capability Matrix Explorer
   const [platform, setPlatform] = useState<Platform>("ios");
   const [deviceKind, setDeviceKind] = useState<DeviceKind>("simulator");
   const [remoteMac, setRemoteMac] = useState(false);
   const [matrix, setMatrix] = useState<CapabilityMatrix | null>(null);
 
+  // BYOI Remote Mac Tether state
+  const [remoteUrl, setRemoteUrl] = useState("http://127.0.0.1:9470");
+  const [remoteToken, setRemoteToken] = useState("");
+  const [remoteStatus, setRemoteStatus] = useState<string | null>(null);
+
+  const selectedDevice = devices.find((d) => d.id === selectedDeviceId) ?? devices[0] ?? null;
+
   const refreshDoctor = async () => {
     setLoadingDoctor(true);
     try {
-      const report = await runDoctor();
-      setDoctor(report);
+      setDoctor(await runDoctor());
     } finally {
       setLoadingDoctor(false);
     }
   };
 
+  const refreshDevices = async () => {
+    const list = await listDevices(remoteUrl, remoteToken);
+    setDevices(list);
+    if (list.length > 0 && !list.some((d) => d.id === selectedDeviceId)) {
+      setSelectedDeviceId(list[0].id);
+    }
+  };
+
   useEffect(() => {
     void refreshDoctor();
+    void refreshDevices();
   }, []);
 
   useEffect(() => {
     void evaluateCapabilities(platform, deviceKind, remoteMac).then(setMatrix);
   }, [platform, deviceKind, remoteMac]);
+
+  const handleOpenDeeplink = async () => {
+    if (!selectedDevice || !deeplinkUrl.trim()) return;
+    try {
+      const res = await openDeeplink(selectedDevice.platform, selectedDevice.id, deeplinkUrl.trim());
+      setActionBanner(`Deep link sent: ${res || "OK"}`);
+    } catch (err) {
+      setActionBanner(`Deep link error: ${String(err)}`);
+    }
+  };
+
+  const handleLaunchMirror = async () => {
+    if (!selectedDevice || selectedDevice.platform !== "android") return;
+    try {
+      const pid = await spawnAndroidMirror(
+        selectedDevice.id,
+        pocRealisticMode,
+        pocRecordPath.trim() || undefined,
+      );
+      setActionBanner(
+        `Started interactive scrcpy control (pid=${pid}) — Show Touches=${pocRealisticMode ? "ON" : "OFF"}`,
+      );
+    } catch (err) {
+      setActionBanner(`Mirror error: ${String(err)}`);
+    }
+  };
+
+  const handleLoadLogs = async () => {
+    if (!selectedDevice || selectedDevice.platform !== "android") return;
+    try {
+      const entries = await readAndroidLogs(selectedDevice.id, 120);
+      setLogs(entries);
+    } catch (err) {
+      setActionBanner(`Logcat error: ${String(err)}`);
+    }
+  };
+
+  const handleProbeRemote = async () => {
+    setRemoteStatus("Connecting to BYOI Remote Mac Agent...");
+    try {
+      const report = await probeRemoteAgent(remoteUrl, remoteToken);
+      setRemoteStatus(
+        `Connected (${report.host_os}) — iOS Local Ready: ${report.ios_local_ready ? "YES" : "NO"}`,
+      );
+      setRemoteMac(true);
+      await refreshDevices();
+    } catch (err) {
+      setRemoteStatus(`Connection failed: ${String(err)}`);
+    }
+  };
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-950 text-slate-100">
@@ -111,11 +198,17 @@ export function App() {
           </div>
           <div>
             <h1 className="text-sm font-semibold tracking-tight text-white">MobiTether</h1>
-            <p className="text-[11px] text-slate-400">BYOI Mobile Workbench · v0.1</p>
+            <p className="text-[11px] text-slate-400">Dual-OS BYOI Workbench</p>
           </div>
         </div>
 
         <nav className="space-y-1">
+          <NavButton
+            active={section === "devices"}
+            onClick={() => setSection("devices")}
+            icon={<MonitorPlay className="h-4 w-4" />}
+            label="Devices & PoC Control"
+          />
           <NavButton
             active={section === "doctor"}
             onClick={() => setSection("doctor")}
@@ -134,25 +227,189 @@ export function App() {
             icon={<Laptop className="h-4 w-4" />}
             label="BYOI Remote Tether"
           />
-          <NavButton
-            active={section === "roadmap"}
-            onClick={() => setSection("roadmap")}
-            icon={<Network className="h-4 w-4" />}
-            label="Labs Status"
-          />
         </nav>
 
-        <div className="mt-auto rounded-lg border border-slate-800 bg-slate-900/80 p-3 text-xs text-slate-400">
-          <div className="mb-1 flex items-center gap-1.5 font-medium text-slate-200">
+        <div className="mt-auto space-y-2 rounded-lg border border-slate-800 bg-slate-900/80 p-3 text-xs text-slate-400">
+          <div className="flex items-center gap-1.5 font-medium text-slate-200">
             <Cpu className="h-3.5 w-3.5 text-sky-400" />
-            Zero Hosted Infrastructure
+            CLI + MCP Ready
           </div>
-          Your devices. Your machines. Your control.
+          <code className="block rounded bg-slate-950 px-2 py-1 text-[11px] text-sky-300">
+            mobitether mcp
+          </code>
         </div>
       </aside>
 
       {/* Main Content */}
       <main className="flex-1 overflow-y-auto p-6">
+        {section === "devices" && (
+          <div className="mx-auto max-w-4xl space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-semibold text-white">
+                  Dual-Platform Devices &amp; PoC Control
+                </h2>
+                <p className="text-sm text-slate-400">
+                  Manage Android (ADB/scrcpy), No-Mac USB iPhones (go-ios), and tethered macOS iOS
+                  Simulators from one workspace.
+                </p>
+              </div>
+              <button
+                onClick={() => void refreshDevices()}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-100 hover:bg-slate-700"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Refresh Devices
+              </button>
+            </div>
+
+            {pocRealisticMode && (
+              <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                  <span>
+                    <strong>Realistic PoC Mode Active:</strong> Network Mock OFF · Proxy Tampering
+                    OFF · Touch Indicators ON (suitable for security triage PoC videos).
+                  </span>
+                </div>
+                <button
+                  onClick={() => setPocRealisticMode(false)}
+                  className="text-emerald-300 underline hover:text-white"
+                >
+                  Disable
+                </button>
+              </div>
+            )}
+
+            {actionBanner && (
+              <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-4 py-2.5 text-xs text-sky-200">
+                {actionBanner}
+              </div>
+            )}
+
+            {devices.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-8 text-center">
+                <p className="text-sm font-medium text-slate-200">No active devices detected yet</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Plug in an Android phone, boot an Emulator, connect a USB iPhone with{" "}
+                  <code className="text-sky-300">go-ios</code>, or pair a BYOI Remote Mac in the{" "}
+                  <strong>BYOI Remote Tether</strong> tab.
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-3">
+                <div className="space-y-2">
+                  {devices.map((d) => (
+                    <button
+                      key={d.id}
+                      onClick={() => setSelectedDeviceId(d.id)}
+                      className={`w-full rounded-xl border p-3 text-left transition ${
+                        selectedDevice?.id === d.id
+                          ? "border-sky-500/50 bg-sky-500/10"
+                          : "border-slate-800 bg-slate-900/60 hover:border-slate-700"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-white">{d.name}</span>
+                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] uppercase text-sky-300">
+                          {d.platform}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate font-mono text-[11px] text-slate-400">{d.id}</p>
+                    </button>
+                  ))}
+                </div>
+
+                {selectedDevice && (
+                  <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/60 p-4 md:col-span-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="font-semibold text-white">{selectedDevice.name}</h3>
+                        <p className="text-xs text-slate-400">
+                          {selectedDevice.platform.toUpperCase()} · {selectedDevice.kind} ·{" "}
+                          {selectedDevice.transport}
+                        </p>
+                      </div>
+                      {selectedDevice.platform === "android" && (
+                        <button
+                          onClick={() => void handleLaunchMirror()}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+                        >
+                          <MonitorPlay className="h-3.5 w-3.5" />
+                          Mirror &amp; Control (scrcpy)
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="block text-xs text-slate-400">
+                        Optional Uncut PoC MP4 Recording Path
+                      </label>
+                      <input
+                        value={pocRecordPath}
+                        onChange={(e) => setPocRecordPath(e.target.value)}
+                        placeholder="e.g. ./poc-auth-flow.mp4"
+                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100"
+                      />
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        value={deeplinkUrl}
+                        onChange={(e) => setDeeplinkUrl(e.target.value)}
+                        placeholder="Enter deep link (e.g. tg://... or myapp://...)"
+                        className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100"
+                      />
+                      <button
+                        onClick={() => void handleOpenDeeplink()}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-slate-700"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Open Deep Link
+                      </button>
+                    </div>
+
+                    {selectedDevice.platform === "android" && (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
+                            <Terminal className="h-3.5 w-3.5 text-sky-400" />
+                            Recent Logcat &amp; Crash Highlights
+                          </span>
+                          <button
+                            onClick={() => void handleLoadLogs()}
+                            className="text-xs text-sky-400 hover:underline"
+                          >
+                            Pull Logs
+                          </button>
+                        </div>
+                        <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-800 bg-slate-950 p-2 font-mono text-[11px]">
+                          {logs.length === 0 ? (
+                            <p className="text-slate-500">Click "Pull Logs" to inspect Logcat.</p>
+                          ) : (
+                            logs.map((l, idx) => (
+                              <div
+                                key={idx}
+                                className={
+                                  l.is_crash
+                                    ? "rounded bg-rose-500/20 px-1 text-rose-300"
+                                    : "text-slate-300"
+                                }
+                              >
+                                [{l.level.toUpperCase()}/{l.tag}] {l.message}
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {section === "doctor" && (
           <div className="mx-auto max-w-4xl space-y-6">
             <div className="flex items-center justify-between">
@@ -174,9 +431,10 @@ export function App() {
 
             {doctor && (
               <>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                   <ReadinessCard label="Android Local" ready={doctor.android_ready} />
                   <ReadinessCard label="iOS Local" ready={doctor.ios_local_ready} />
+                  <ReadinessCard label="iOS USB (No-Mac)" ready={doctor.ios_usb_ready} />
                   <ReadinessCard label="Network Lab" ready={doctor.network_lab_ready} />
                   <ReadinessCard label="Remote Tether" ready={doctor.remote_tether_ready} />
                 </div>
@@ -319,9 +577,43 @@ export function App() {
             <div>
               <h2 className="text-xl font-semibold text-white">BYOI Remote Mac Connection Wizard</h2>
               <p className="text-sm text-slate-400">
-                Connect your Windows/Linux workbench to your own Mac with Xcode. No centrally hosted
-                infrastructure, no public port exposure.
+                Run <code className="text-sky-300">mobitether-agent</code> on your own Mac and
+                connect over LAN, Tailscale, WireGuard, or SSH tunnel. Zero hosted infrastructure.
               </p>
+            </div>
+
+            <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs text-slate-400">Remote Agent URL</label>
+                  <input
+                    value={remoteUrl}
+                    onChange={(e) => setRemoteUrl(e.target.value)}
+                    placeholder="http://100.64.0.5:9470 or http://127.0.0.1:9470"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-slate-400">One-Time Pairing Token</label>
+                  <input
+                    value={remoteToken}
+                    onChange={(e) => setRemoteToken(e.target.value)}
+                    placeholder="mt_..."
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-400">
+                  {remoteStatus ?? "Never expose mobitether-agent directly to the public Internet."}
+                </span>
+                <button
+                  onClick={() => void handleProbeRemote()}
+                  className="rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+                >
+                  Test &amp; Tether Mac
+                </button>
+              </div>
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
@@ -341,40 +633,6 @@ export function App() {
                   </div>
                   <p className="mt-2 text-xs text-slate-300">{m.when}</p>
                   <p className="mt-1 text-xs text-slate-400">{m.req}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {section === "roadmap" && (
-          <div className="mx-auto max-w-4xl space-y-4">
-            <h2 className="text-xl font-semibold text-white">Workbench Labs (Phase 0 → Phase 6)</h2>
-            <p className="text-sm text-slate-400">
-              Current build is Phase 0 Foundation. Upcoming labs plug directly into{" "}
-              <code className="rounded bg-slate-800 px-1.5 py-0.5 text-sky-300">
-                mobitether-core
-              </code>
-              .
-            </p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {[
-                ["Phase 1 — Core Workbench", "Android ADB devices, APK launcher, Logcat, scrcpy"],
-                ["Phase 2 — Repro Lab", "Unified Event Timeline, Reproduction Bundle, Replay"],
-                ["Phase 3 — BYOI Remote", "mobitether-agent on Mac, LAN/Tailscale/SSH wizard"],
-                ["Phase 4 — Network & Chaos Lab", "mitmproxy capture, mocks, latency/offline chaos"],
-                ["Phase 5 — Oracle & Recipe Studio", "Deterministic assertions, a11y reports, YAML"],
-                ["Phase 6 — Ecosystem", "CLI, Local REST/WS API, MCP Server, CI & installers"],
-              ].map(([title, desc]) => (
-                <div
-                  key={title}
-                  className="rounded-xl border border-slate-800 bg-slate-900/60 p-4"
-                >
-                  <div className="flex items-center gap-2 font-medium text-slate-100">
-                    <Terminal className="h-4 w-4 text-sky-400" />
-                    {title}
-                  </div>
-                  <p className="mt-1.5 text-xs text-slate-400">{desc}</p>
                 </div>
               ))}
             </div>

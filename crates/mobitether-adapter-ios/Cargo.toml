@@ -1,0 +1,13 @@
+[package]
+name = "mobitether-adapter-ios"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+mobitether-domain.workspace = true
+mobitether-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+tokio.workspace = true

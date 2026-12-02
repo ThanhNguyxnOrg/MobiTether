@@ -1,5 +1,12 @@
+use std::path::PathBuf;
+
+use mobitether_adapter_android::AndroidAdapter;
+use mobitether_adapter_ios::IosAdapter;
+use mobitether_agent::RemoteAgentClient;
 use mobitether_core::{evaluate_capability_matrix, run_environment_doctor};
-use mobitether_domain::{CapabilityMatrix, DeviceKind, DoctorReport, HostOs, Platform};
+use mobitether_domain::{
+    CapabilityMatrix, Device, DeviceKind, DoctorReport, HostOs, LogEntry, Platform,
+};
 
 #[tauri::command]
 fn run_doctor() -> DoctorReport {
@@ -22,10 +29,76 @@ fn evaluate_capabilities(
     )
 }
 
+#[tauri::command]
+async fn list_devices(
+    remote_url: Option<String>,
+    remote_token: Option<String>,
+) -> Result<Vec<Device>, String> {
+    let mut devices = AndroidAdapter::list_devices().await.unwrap_or_default();
+    devices.extend(IosAdapter::list_devices().await);
+    if let (Some(url), Some(token)) = (remote_url, remote_token) {
+        if !url.trim().is_empty() && !token.trim().is_empty() {
+            let client = RemoteAgentClient::new(url, token);
+            if let Ok(remote_devs) = client.list_devices().await {
+                devices.extend(remote_devs);
+            }
+        }
+    }
+    Ok(devices)
+}
+
+#[tauri::command]
+async fn open_deeplink(
+    platform: Platform,
+    device_id: String,
+    url: String,
+) -> Result<String, String> {
+    match platform {
+        Platform::Android => AndroidAdapter::open_deeplink(&device_id, &url)
+            .await
+            .map_err(|e| e.to_string()),
+        Platform::Ios => IosAdapter::open_deeplink(&device_id, &url)
+            .await
+            .map_err(|e| e.to_string()),
+    }
+}
+
+#[tauri::command]
+fn spawn_android_mirror(
+    device_id: String,
+    show_touches: bool,
+    record_path: Option<String>,
+) -> Result<u32, String> {
+    let path = record_path.filter(|p| !p.trim().is_empty()).map(PathBuf::from);
+    AndroidAdapter::spawn_scrcpy(&device_id, show_touches, path.as_deref())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn read_android_logs(device_id: String, limit: usize) -> Result<Vec<LogEntry>, String> {
+    AndroidAdapter::read_recent_logs(&device_id, limit)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn probe_remote_agent(remote_url: String, remote_token: String) -> Result<DoctorReport, String> {
+    let client = RemoteAgentClient::new(remote_url, remote_token);
+    client.doctor().await.map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![run_doctor, evaluate_capabilities])
+        .invoke_handler(tauri::generate_handler![
+            run_doctor,
+            evaluate_capabilities,
+            list_devices,
+            open_deeplink,
+            spawn_android_mirror,
+            read_android_logs,
+            probe_remote_agent,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running MobiTether desktop application");
 }

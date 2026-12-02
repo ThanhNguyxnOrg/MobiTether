@@ -36,24 +36,43 @@ MobiTether/
 ├── crates/
 │   ├── mobitether-domain/         # Shared domain types, CapabilityMatrix, TimelineEvent, ReproBundle
 │   ├── mobitether-core/           # Core Orchestrator, Environment Doctor, Capability Evaluator, Event Bus
-│   └── mobitether-cli/            # Headless CLI (`mobitether doctor`, `mobitether capabilities`)
+│   ├── mobitether-adapter-android/# ADB device discovery, APK lifecycle, deep links, Logcat crash parser, scrcpy
+│   ├── mobitether-adapter-ios/    # Dual-engine iOS: native macOS simctl + No-Mac Windows/Linux USB (go-ios)
+│   ├── mobitether-agent/          # BYOI Remote Mac Worker daemon + authenticated client (LAN/Tailscale/SSH)
+│   └── mobitether-cli/            # Unified CLI + Model Context Protocol (`mobitether mcp`) stdio server
 └── apps/
     └── desktop/                   # Tauri 2 + React + TypeScript Desktop Workbench
 ```
 
-## Quick Start (Phase 0)
+## Quick Start (Phase 1 — Dual-Platform)
 
-### 1. Run Rust tests & CLI
+### 1. Run Rust tests, CLI & MCP Server
 ```bash
 cargo test --workspace
+
+# Pre-flight Environment Doctor
 cargo run -p mobitether-cli -- doctor
-cargo run -p mobitether-cli -- capabilities --platform ios --kind simulator --remote-mac
+
+# Discover Android, No-Mac USB iPhones (go-ios), and macOS iOS Simulators
+cargo run -p mobitether-cli -- devices
+
+# Launch interactive Android control + uncut PoC MP4 recording with touch indicators
+cargo run -p mobitether-cli -- mirror --device-id emulator-5554 --show-touches --record ./poc.mp4
+
+# Start MCP stdio server for Claude Code / Cursor / Codex / Antigravity
+cargo run -p mobitether-cli -- mcp
 ```
 
-### 2. Run Desktop Frontend (Vite dev / build)
+### 2. Run BYOI Remote Mac Agent (on your own Mac)
+```bash
+# Default binds to localhost:9470 (use with SSH tunnel or pass your Tailscale/LAN IP)
+cargo run -p mobitether-agent -- --bind 127.0.0.1:9470
+```
+
+### 3. Run Desktop Frontend (Vite dev / Tauri 2)
 ```bash
 cd apps/desktop
 pnpm install
 pnpm dev        # Frontend preview
-pnpm tauri dev  # Full Tauri 2 desktop app (requires system WebView2 / WebKitGTK / WKWebView)
+pnpm tauri dev  # Full Tauri 2 desktop app
 ```

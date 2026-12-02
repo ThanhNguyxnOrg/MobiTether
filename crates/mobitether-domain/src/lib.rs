@@ -158,6 +158,45 @@ pub struct Device {
     pub capabilities: CapabilityMatrix,
 }
 
+/// Installed application metadata on a target device.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppInfo {
+    pub identifier: String,
+    pub name: Option<String>,
+    pub version: Option<String>,
+}
+
+/// Log severity normalized across Android Logcat and Apple Unified Logs / syslog.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LogLevel {
+    Verbose,
+    Debug,
+    Info,
+    Warn,
+    Error,
+    Fatal,
+}
+
+/// Single normalized log line with crash/ANR flag.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LogEntry {
+    pub timestamp: Option<String>,
+    pub level: LogLevel,
+    pub tag: String,
+    pub message: String,
+    pub is_crash: bool,
+}
+
+/// Result of a screenshot or video capture action.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaptureResult {
+    pub device_id: String,
+    pub path: String,
+    pub bytes: u64,
+    pub captured_at: DateTime<Utc>,
+}
+
 /// Availability status of an external CLI/sidecar tool checked by Environment Doctor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -188,6 +227,7 @@ pub struct DoctorReport {
     pub checks: Vec<DoctorCheck>,
     pub android_ready: bool,
     pub ios_local_ready: bool,
+    pub ios_usb_ready: bool,
     pub network_lab_ready: bool,
     pub remote_tether_ready: bool,
 }
@@ -228,16 +268,28 @@ pub struct TimelineEvent {
     pub payload_ref: Option<String>,
 }
 
-/// Portable metadata manifest stored inside every exported Reproduction Bundle.
+/// Mode flag indicating whether a PoC/Repro session ran under untampered realistic conditions.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionMode {
+    Standard,
+    RealisticPoc,
+}
+
+/// Portable metadata manifest stored inside every exported Reproduction / PoC Bundle.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReproBundleManifest {
     pub schema_version: String,
     pub session_id: Uuid,
+    pub mode: SessionMode,
+    pub network_mock_active: bool,
+    pub proxy_tampering_active: bool,
     pub created_at: DateTime<Utc>,
     pub host_os: HostOs,
     pub device_name: String,
     pub platform: Platform,
     pub device_kind: DeviceKind,
+    pub os_version: Option<String>,
     pub app_identifier: Option<String>,
     pub app_version: Option<String>,
     pub event_count: usize,

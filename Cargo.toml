@@ -3,6 +3,9 @@ resolver = "2"
 members = [
     "crates/mobitether-domain",
     "crates/mobitether-core",
+    "crates/mobitether-adapter-android",
+    "crates/mobitether-adapter-ios",
+    "crates/mobitether-agent",
     "crates/mobitether-cli",
 ]
 exclude = [
@@ -16,9 +19,15 @@ edition = "2021"
 [workspace.dependencies]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+thiserror = "2.0"
 tokio = { version = "1.43", features = ["full"] }
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1.12", features = ["v4", "serde"] }
 clap = { version = "4.5", features = ["derive"] }
+axum = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 mobitether-domain = { path = "crates/mobitether-domain" }
 mobitether-core = { path = "crates/mobitether-core" }
+mobitether-adapter-android = { path = "crates/mobitether-adapter-android" }
+mobitether-adapter-ios = { path = "crates/mobitether-adapter-ios" }
+mobitether-agent = { path = "crates/mobitether-agent" }

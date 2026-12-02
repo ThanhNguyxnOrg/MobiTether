@@ -29,6 +29,7 @@ export interface DoctorReport {
   checks: DoctorCheck[];
   android_ready: boolean;
   ios_local_ready: boolean;
+  ios_usb_ready: boolean;
   network_lab_ready: boolean;
   remote_tether_ready: boolean;
 }
@@ -47,4 +48,23 @@ export interface CapabilityMatrix {
   device_kind: DeviceKind;
   remote_mac_connected: boolean;
   entries: CapabilityEntry[];
+}
+
+export interface Device {
+  id: string;
+  name: string;
+  platform: Platform;
+  kind: DeviceKind;
+  os_version: string | null;
+  transport: string;
+  online: boolean;
+  capabilities: CapabilityMatrix;
+}
+
+export interface LogEntry {
+  timestamp: string | null;
+  level: "verbose" | "debug" | "info" | "warn" | "error" | "fatal";
+  tag: string;
+  message: string;
+  is_crash: boolean;
 }
