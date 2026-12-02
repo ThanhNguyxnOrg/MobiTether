@@ -1,9 +1,20 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { CapabilityMatrix, Device, DeviceKind, DoctorReport, LogEntry, Platform } from "./types";
+import type {
+  CapabilityMatrix,
+  Device,
+  DeviceKind,
+  DoctorReport,
+  LogEntry,
+  Platform,
+  TrafficEvent,
+} from "./types";
 
 function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
+
+/** True when running in a plain browser (vite dev / preview) with mock data instead of native IPC. */
+export const isPreviewRuntime = !isTauriRuntime();
 
 export async function runDoctor(): Promise<DoctorReport> {
   if (isTauriRuntime()) {
@@ -150,7 +161,13 @@ export async function listDevices(
       remoteToken: remoteToken || null,
     });
   }
-  return [];
+  const remoteMac = Boolean(remoteToken);
+  return Promise.all(
+    PREVIEW_DEVICES.map(async (d) => ({
+      ...d,
+      capabilities: await evaluateCapabilities(d.platform, d.kind, remoteMac),
+    })),
+  );
 }
 
 export async function openDeeplink(
@@ -183,7 +200,7 @@ export async function readAndroidLogs(deviceId: string, limit = 100): Promise<Lo
   if (isTauriRuntime()) {
     return invoke<LogEntry[]>("read_android_logs", { deviceId, limit });
   }
-  return [];
+  return PREVIEW_LOGS.slice(-limit);
 }
 
 export async function probeRemoteAgent(
@@ -225,5 +242,60 @@ export async function readNetworkEvents(
   if (isTauriRuntime()) {
     return invoke<import("./types").TrafficEvent[]>("read_network_events", { limit });
   }
-  return [];
+  return PREVIEW_TRAFFIC.slice(-limit);
 }
+
+// ---------------------------------------------------------------------------
+// Browser-preview fixtures (never used inside the native Tauri runtime).
+// ---------------------------------------------------------------------------
+
+const PREVIEW_DEVICES: Omit<Device, "capabilities">[] = [
+  {
+    id: "emulator-5554",
+    name: "Pixel 8 API 35",
+    platform: "android",
+    kind: "emulator",
+    os_version: "Android 15",
+    transport: "adb · local",
+    online: true,
+  },
+  {
+    id: "R5CW30ABCDE",
+    name: "Galaxy S23",
+    platform: "android",
+    kind: "physical",
+    os_version: "Android 14",
+    transport: "adb · USB",
+    online: true,
+  },
+  {
+    id: "00008110-001A2B3C4D5E",
+    name: "iPhone 15 Pro",
+    platform: "ios",
+    kind: "physical",
+    os_version: "iOS 18.1",
+    transport: "go-ios · USB",
+    online: true,
+  },
+];
+
+const PREVIEW_LOGS: LogEntry[] = [
+  { timestamp: "12-02 14:31:02.114", level: "info", tag: "ActivityTaskManager", message: "START u0 {act=android.intent.action.VIEW dat=tg://resolve?domain=telegram cmp=org.telegram.messenger/.DefaultIcon}", is_crash: false },
+  { timestamp: "12-02 14:31:02.388", level: "debug", tag: "tgnet", message: "Connection 1 opened to DC2 (149.154.167.51:443)", is_crash: false },
+  { timestamp: "12-02 14:31:02.902", level: "info", tag: "AuthController", message: "Received login token payload, validating session state", is_crash: false },
+  { timestamp: "12-02 14:31:03.017", level: "warn", tag: "AuthController", message: "Session flagged as pending_2fa, presenting password screen", is_crash: false },
+  { timestamp: "12-02 14:31:03.442", level: "debug", tag: "Choreographer", message: "Skipped 31 frames! The application may be doing too much work on its main thread.", is_crash: false },
+  { timestamp: "12-02 14:31:04.120", level: "error", tag: "AuthController", message: "Unexpected state transition: pending_2fa -> authorized without password verification", is_crash: false },
+  { timestamp: "12-02 14:31:04.551", level: "info", tag: "MessagesController", message: "Loaded 48 dialogs from cache", is_crash: false },
+  { timestamp: "12-02 14:31:06.003", level: "fatal", tag: "AndroidRuntime", message: "FATAL EXCEPTION: main java.lang.IllegalStateException: Session not initialized at org.telegram.ui.LoginActivity.onAuthSuccess(LoginActivity.java:1842)", is_crash: true },
+];
+
+const PREVIEW_TRAFFIC: TrafficEvent[] = [
+  { timestamp: "14:31:01.902", kind: "request", method: "GET", url: "https://config.example.app/v2/bootstrap", status: 200, duration_ms: 142, mocked: false, chaos_applied: null, tls_pinned: false, note: null },
+  { timestamp: "14:31:02.205", kind: "request", method: "POST", url: "https://api.example.app/v1/auth/token", status: 200, duration_ms: 388, mocked: false, chaos_applied: null, tls_pinned: false, note: null },
+  { timestamp: "14:31:02.390", kind: "tls_failed_client", method: "CONNECT", url: "149.154.167.51:443", status: 0, duration_ms: 12, mocked: false, chaos_applied: null, tls_pinned: true, note: "Client rejected MITM certificate (certificate pinning or MTProto). Traffic not decrypted." },
+  { timestamp: "14:31:02.811", kind: "request", method: "GET", url: "https://api.example.app/v1/profile/me", status: 200, duration_ms: 96, mocked: false, chaos_applied: null, tls_pinned: false, note: null },
+  { timestamp: "14:31:03.120", kind: "request", method: "GET", url: "https://cdn.example.app/avatars/u_8812.webp", status: 200, duration_ms: 731, mocked: false, chaos_applied: null, tls_pinned: false, note: null },
+  { timestamp: "14:31:04.006", kind: "request", method: "POST", url: "https://api.example.app/v1/auth/2fa/verify", status: 401, duration_ms: 214, mocked: false, chaos_applied: null, tls_pinned: false, note: null },
+  { timestamp: "14:31:04.480", kind: "request", method: "GET", url: "https://api.example.app/v1/dialogs?limit=50", status: 200, duration_ms: 1240, mocked: false, chaos_applied: null, tls_pinned: false, note: null },
+];
