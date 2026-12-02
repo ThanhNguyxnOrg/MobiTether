@@ -1,0 +1,423 @@
+import { useEffect, useState } from "react";
+import {
+  Activity,
+  CheckCircle2,
+  Cpu,
+  Laptop,
+  Network,
+  RefreshCw,
+  ShieldAlert,
+  Smartphone,
+  Terminal,
+  Wifi,
+  XCircle,
+} from "lucide-react";
+import { evaluateCapabilities, runDoctor } from "./api";
+import type {
+  CapabilityMatrix,
+  CapabilityStatus,
+  DeviceKind,
+  DoctorReport,
+  Platform,
+} from "./types";
+
+type NavSection = "doctor" | "matrix" | "tether" | "roadmap";
+
+const REMOTE_METHODS = [
+  {
+    name: "Same LAN (Bonjour / mDNS)",
+    badge: "Easy",
+    when: "PC and Mac on the same Wi-Fi / LAN",
+    req: "Auto-discovered over local network with one-time pairing token",
+  },
+  {
+    name: "Tailscale",
+    badge: "Recommended",
+    when: "Mac at home, PC at office or school",
+    req: "User's own tailnet + Tailscale Access Grants (no public ports)",
+  },
+  {
+    name: "WireGuard",
+    badge: "Private VPN",
+    when: "Self-managed VPN infrastructure",
+    req: "User-managed WireGuard endpoint",
+  },
+  {
+    name: "SSH / Custom Agent",
+    badge: "Server",
+    when: "Dedicated Mac mini / Mac Studio server",
+    req: "SSH key tunnel + `mobitether-agent` pairing token",
+  },
+  {
+    name: "My Cloud Mac",
+    badge: "BYO Cloud",
+    when: "User-rented Mac instance (MacStadium, AWS, etc.)",
+    req: "User installs `mobitether-agent` on their own rented Mac",
+  },
+];
+
+function statusStyle(status: CapabilityStatus): string {
+  switch (status) {
+    case "supported":
+      return "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+    case "partial":
+      return "bg-amber-500/15 text-amber-300 border-amber-500/30";
+    case "remote_mac_required":
+      return "bg-sky-500/15 text-sky-300 border-sky-500/30";
+    case "requires_debug_build":
+      return "bg-violet-500/15 text-violet-300 border-violet-500/30";
+    case "missing_toolchain":
+      return "bg-orange-500/15 text-orange-300 border-orange-500/30";
+    case "unsupported":
+      return "bg-rose-500/15 text-rose-300 border-rose-500/30";
+  }
+}
+
+export function App() {
+  const [section, setSection] = useState<NavSection>("doctor");
+  const [doctor, setDoctor] = useState<DoctorReport | null>(null);
+  const [loadingDoctor, setLoadingDoctor] = useState(false);
+
+  const [platform, setPlatform] = useState<Platform>("ios");
+  const [deviceKind, setDeviceKind] = useState<DeviceKind>("simulator");
+  const [remoteMac, setRemoteMac] = useState(false);
+  const [matrix, setMatrix] = useState<CapabilityMatrix | null>(null);
+
+  const refreshDoctor = async () => {
+    setLoadingDoctor(true);
+    try {
+      const report = await runDoctor();
+      setDoctor(report);
+    } finally {
+      setLoadingDoctor(false);
+    }
+  };
+
+  useEffect(() => {
+    void refreshDoctor();
+  }, []);
+
+  useEffect(() => {
+    void evaluateCapabilities(platform, deviceKind, remoteMac).then(setMatrix);
+  }, [platform, deviceKind, remoteMac]);
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-slate-950 text-slate-100">
+      {/* Sidebar */}
+      <aside className="flex w-64 flex-col border-r border-slate-800/80 bg-slate-900/50 p-4">
+        <div className="mb-6 flex items-center gap-2.5 px-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/20 text-sky-400 ring-1 ring-sky-500/40">
+            <Smartphone className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-sm font-semibold tracking-tight text-white">MobiTether</h1>
+            <p className="text-[11px] text-slate-400">BYOI Mobile Workbench · v0.1</p>
+          </div>
+        </div>
+
+        <nav className="space-y-1">
+          <NavButton
+            active={section === "doctor"}
+            onClick={() => setSection("doctor")}
+            icon={<Activity className="h-4 w-4" />}
+            label="Environment Doctor"
+          />
+          <NavButton
+            active={section === "matrix"}
+            onClick={() => setSection("matrix")}
+            icon={<ShieldAlert className="h-4 w-4" />}
+            label="Capability Matrix"
+          />
+          <NavButton
+            active={section === "tether"}
+            onClick={() => setSection("tether")}
+            icon={<Laptop className="h-4 w-4" />}
+            label="BYOI Remote Tether"
+          />
+          <NavButton
+            active={section === "roadmap"}
+            onClick={() => setSection("roadmap")}
+            icon={<Network className="h-4 w-4" />}
+            label="Labs Status"
+          />
+        </nav>
+
+        <div className="mt-auto rounded-lg border border-slate-800 bg-slate-900/80 p-3 text-xs text-slate-400">
+          <div className="mb-1 flex items-center gap-1.5 font-medium text-slate-200">
+            <Cpu className="h-3.5 w-3.5 text-sky-400" />
+            Zero Hosted Infrastructure
+          </div>
+          Your devices. Your machines. Your control.
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 overflow-y-auto p-6">
+        {section === "doctor" && (
+          <div className="mx-auto max-w-4xl space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-semibold text-white">Environment Doctor</h2>
+                <p className="text-sm text-slate-400">
+                  Pre-flight diagnostics separating environment/toolchain issues from real app bugs.
+                </p>
+              </div>
+              <button
+                onClick={() => void refreshDoctor()}
+                disabled={loadingDoctor}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-100 hover:bg-slate-700 disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loadingDoctor ? "animate-spin" : ""}`} />
+                Re-scan Host
+              </button>
+            </div>
+
+            {doctor && (
+              <>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <ReadinessCard label="Android Local" ready={doctor.android_ready} />
+                  <ReadinessCard label="iOS Local" ready={doctor.ios_local_ready} />
+                  <ReadinessCard label="Network Lab" ready={doctor.network_lab_ready} />
+                  <ReadinessCard label="Remote Tether" ready={doctor.remote_tether_ready} />
+                </div>
+
+                <div className="space-y-2.5">
+                  {doctor.checks.map((check) => (
+                    <div
+                      key={check.id}
+                      className="rounded-xl border border-slate-800 bg-slate-900/60 p-4"
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-slate-100">{check.name}</span>
+                            <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-400">
+                              {check.category}
+                            </span>
+                          </div>
+                          {check.version && (
+                            <p className="mt-1 font-mono text-xs text-slate-400">{check.version}</p>
+                          )}
+                          {check.remediation && (
+                            <p className="mt-1.5 text-xs text-amber-300/90">{check.remediation}</p>
+                          )}
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                            check.status === "available"
+                              ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
+                              : check.status === "not_applicable"
+                                ? "border-slate-700 bg-slate-800 text-slate-400"
+                                : "border-amber-500/30 bg-amber-500/15 text-amber-300"
+                          }`}
+                        >
+                          {check.status === "available" ? (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          ) : (
+                            <XCircle className="h-3.5 w-3.5" />
+                          )}
+                          {check.status.replace("_", " ")}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {section === "matrix" && (
+          <div className="mx-auto max-w-4xl space-y-6">
+            <div>
+              <h2 className="text-xl font-semibold text-white">Honest Capability Matrix</h2>
+              <p className="text-sm text-slate-400">
+                Explicit per-capability support status — MobiTether never claims unsupported iOS or
+                TLS-pinned features will silently succeed.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-slate-400">Platform:</span>
+                {(["android", "ios"] as Platform[]).map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => {
+                      setPlatform(p);
+                      setDeviceKind(p === "android" ? "emulator" : "simulator");
+                    }}
+                    className={`rounded-md px-3 py-1 text-xs font-medium capitalize ${
+                      platform === p
+                        ? "bg-sky-500 text-slate-950"
+                        : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-slate-400">Target:</span>
+                {(["emulator", "simulator", "physical"] as DeviceKind[]).map((k) => (
+                  <button
+                    key={k}
+                    onClick={() => setDeviceKind(k)}
+                    className={`rounded-md px-3 py-1 text-xs font-medium capitalize ${
+                      deviceKind === k
+                        ? "bg-sky-500 text-slate-950"
+                        : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                    }`}
+                  >
+                    {k}
+                  </button>
+                ))}
+              </div>
+
+              <label className="ml-auto flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={remoteMac}
+                  onChange={(e) => setRemoteMac(e.target.checked)}
+                  className="rounded border-slate-700 bg-slate-800 accent-sky-500"
+                />
+                Simulate BYOI Remote Mac Tether
+              </label>
+            </div>
+
+            {matrix && (
+              <div className="space-y-2.5">
+                {matrix.entries.map((entry) => (
+                  <div
+                    key={entry.key}
+                    className="rounded-xl border border-slate-800 bg-slate-900/60 p-4"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="font-medium text-slate-100">{entry.label}</p>
+                        <p className="mt-1 text-xs text-slate-400">{entry.reason}</p>
+                        {entry.remediation && (
+                          <p className="mt-1 text-xs text-sky-300">{entry.remediation}</p>
+                        )}
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${statusStyle(entry.status)}`}
+                      >
+                        {entry.status.replaceAll("_", " ")}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {section === "tether" && (
+          <div className="mx-auto max-w-4xl space-y-6">
+            <div>
+              <h2 className="text-xl font-semibold text-white">BYOI Remote Mac Connection Wizard</h2>
+              <p className="text-sm text-slate-400">
+                Connect your Windows/Linux workbench to your own Mac with Xcode. No centrally hosted
+                infrastructure, no public port exposure.
+              </p>
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-2">
+              {REMOTE_METHODS.map((m) => (
+                <div
+                  key={m.name}
+                  className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 hover:border-sky-500/40"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 font-medium text-slate-100">
+                      <Wifi className="h-4 w-4 text-sky-400" />
+                      {m.name}
+                    </div>
+                    <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] font-medium text-sky-300">
+                      {m.badge}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-slate-300">{m.when}</p>
+                  <p className="mt-1 text-xs text-slate-400">{m.req}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {section === "roadmap" && (
+          <div className="mx-auto max-w-4xl space-y-4">
+            <h2 className="text-xl font-semibold text-white">Workbench Labs (Phase 0 → Phase 6)</h2>
+            <p className="text-sm text-slate-400">
+              Current build is Phase 0 Foundation. Upcoming labs plug directly into{" "}
+              <code className="rounded bg-slate-800 px-1.5 py-0.5 text-sky-300">
+                mobitether-core
+              </code>
+              .
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                ["Phase 1 — Core Workbench", "Android ADB devices, APK launcher, Logcat, scrcpy"],
+                ["Phase 2 — Repro Lab", "Unified Event Timeline, Reproduction Bundle, Replay"],
+                ["Phase 3 — BYOI Remote", "mobitether-agent on Mac, LAN/Tailscale/SSH wizard"],
+                ["Phase 4 — Network & Chaos Lab", "mitmproxy capture, mocks, latency/offline chaos"],
+                ["Phase 5 — Oracle & Recipe Studio", "Deterministic assertions, a11y reports, YAML"],
+                ["Phase 6 — Ecosystem", "CLI, Local REST/WS API, MCP Server, CI & installers"],
+              ].map(([title, desc]) => (
+                <div
+                  key={title}
+                  className="rounded-xl border border-slate-800 bg-slate-900/60 p-4"
+                >
+                  <div className="flex items-center gap-2 font-medium text-slate-100">
+                    <Terminal className="h-4 w-4 text-sky-400" />
+                    {title}
+                  </div>
+                  <p className="mt-1.5 text-xs text-slate-400">{desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function NavButton({
+  active,
+  onClick,
+  icon,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
+        active
+          ? "bg-sky-500/15 text-sky-300 ring-1 ring-sky-500/30"
+          : "text-slate-400 hover:bg-slate-800/70 hover:text-slate-200"
+      }`}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+function ReadinessCard({ label, ready }: { label: string; ready: boolean }) {
+  return (
+    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
+      <p className="text-xs text-slate-400">{label}</p>
+      <p className={`mt-1 text-sm font-semibold ${ready ? "text-emerald-300" : "text-amber-300"}`}>
+        {ready ? "Ready" : "Needs Setup"}
+      </p>
+    </div>
+  );
+}

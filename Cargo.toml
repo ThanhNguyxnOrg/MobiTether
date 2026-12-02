@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/mobitether-domain",
+    "crates/mobitether-core",
+    "crates/mobitether-cli",
+]
+exclude = [
+    "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.43", features = ["full"] }
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1.12", features = ["v4", "serde"] }
+clap = { version = "4.5", features = ["derive"] }
+mobitether-domain = { path = "crates/mobitether-domain" }
+mobitether-core = { path = "crates/mobitether-core" }

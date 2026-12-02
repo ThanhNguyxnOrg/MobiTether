@@ -1,0 +1,10 @@
+[package]
+name = "mobitether-cli"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+mobitether-domain.workspace = true
+mobitether-core.workspace = true
+clap.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "mobitether-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+mobitether-domain.workspace = true
+serde.workspace = true
+tokio.workspace = true
+chrono.workspace = true
+uuid.workspace = true
