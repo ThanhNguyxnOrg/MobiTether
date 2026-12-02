@@ -46,13 +46,13 @@ export function IconRail({ wb }: { wb: Workbench }) {
   return (
     <aside className="flex w-[52px] shrink-0 flex-col items-center gap-1 border-r border-line bg-surface py-2.5">
       <div
-        className="mb-2 flex h-9 w-9 items-center justify-center rounded-lg p-0.5"
+        className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg"
         title="MobiTether"
       >
         <img
-          src="/mobitether-mark.svg"
+          src="/logo.png"
           alt="MobiTether"
-          className="h-8 w-8 object-contain"
+          className="h-9 w-9 object-contain drop-shadow-[0_0_8px_rgba(56,189,248,0.35)]"
         />
       </div>
       {NAV.map((n) => {
@@ -76,7 +76,7 @@ export function IconRail({ wb }: { wb: Workbench }) {
             )}
             aria-label={n.label}
           >
-            {active && <span className="absolute -left-2 h-4 w-[3px] rounded-r bg-accent" />}
+            {active && <span className="absolute -left-2 h-5 w-[3px] rounded-r bg-gradient-to-b from-info via-accent to-violet" />}
             <n.icon className="h-[17px] w-[17px]" strokeWidth={1.9} />
             {badge && (
               <span

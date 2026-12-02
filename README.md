@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="assets/branding/mark/mobitether-mark.svg" alt="MobiTether" width="96" height="96" />
+  <img src="assets/branding/theme.png" alt="MobiTether — Cross-platform Mobile App Testing &amp; Debugging Workbench" width="100%" />
 </p>
 
 <h1 align="center">MobiTether</h1>
 
 <p align="center">
   <strong>Local-first, cross-platform Mobile App Testing &amp; Debugging Workbench (BYOI — Bring Your Own Infrastructure).</strong><br/>
-  <em>Your devices. Your machines. Your control.</em>
+  <em>Test Smarter. Debug Deeper. Ship Faster.</em>
 </p>
 
 ---

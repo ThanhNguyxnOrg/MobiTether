@@ -1,30 +1,29 @@
 @import "tailwindcss";
 
 /*
- * MobiTether design tokens.
- * A dense, low-glare IDE palette (think Proxyman / Linear / DevTools):
- * neutral graphite surfaces, one indigo accent, and semantic status colors
- * that are reserved for meaning (success / warning / danger / recording).
+ * MobiTether official brand palette (derived from assets/branding/theme.png & logo.png):
+ * Deep midnight navy surfaces + luminous cyan-to-violet tether accents,
+ * keeping contrast crisp and glare low for long debugging sessions.
  */
 @theme {
-  --color-bg: #0a0b0d;
-  --color-surface: #101216;
-  --color-surface-2: #15181d;
-  --color-surface-3: #1b1f26;
-  --color-line: #22262e;
-  --color-line-strong: #2e333d;
-  --color-fg: #e7e9ee;
-  --color-fg-2: #b4bac5;
-  --color-muted: #7d8592;
-  --color-faint: #565d69;
+  --color-bg: #050a16;
+  --color-surface: #0a1226;
+  --color-surface-2: #0f1a36;
+  --color-surface-3: #162447;
+  --color-line: #1d2e59;
+  --color-line-strong: #2b4178;
+  --color-fg: #f0f4ff;
+  --color-fg-2: #bac7e6;
+  --color-muted: #7f94bf;
+  --color-faint: #526691;
 
-  --color-accent: #8b93ff;
-  --color-accent-strong: #6e78ff;
-  --color-success: #3fcf8e;
-  --color-warn: #f5b13d;
-  --color-danger: #f2555a;
-  --color-info: #4cc2ff;
-  --color-violet: #b18cff;
+  --color-accent: #38bdf8;
+  --color-accent-strong: #2563eb;
+  --color-success: #34d399;
+  --color-warn: #fbbf24;
+  --color-danger: #f87171;
+  --color-info: #22d3ee;
+  --color-violet: #c084fc;
   --color-rec: #ff4d4f;
 
   --font-sans: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -74,7 +73,7 @@
   *::-webkit-scrollbar-thumb { background: var(--color-line-strong); border-radius: 8px; }
   *::-webkit-scrollbar-track { background: transparent; }
   :focus-visible {
-    outline: 2px solid color-mix(in oklab, var(--color-accent) 70%, transparent);
+    outline: 2px solid color-mix(in oklab, var(--color-accent) 75%, transparent);
     outline-offset: 1px;
   }
 }
@@ -84,14 +83,14 @@
     @apply h-8 w-full rounded-md border border-line bg-bg px-2.5 text-[12.5px] text-fg placeholder:text-faint transition-colors outline-none;
   }
   .input:focus {
-    @apply border-accent/60;
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent) 15%, transparent);
+    @apply border-accent/65;
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent) 18%, transparent);
   }
   .textarea {
     @apply w-full rounded-md border border-line bg-bg px-2.5 py-2 text-[12.5px] text-fg placeholder:text-faint outline-none;
   }
   .textarea:focus {
-    @apply border-accent/60;
+    @apply border-accent/65;
   }
   .mono {
     font-family: var(--font-mono);
@@ -102,8 +101,8 @@
   }
   .phone-screen-grid {
     background-image:
-      radial-gradient(circle at 30% 20%, color-mix(in oklab, var(--color-accent) 18%, transparent), transparent 55%),
-      radial-gradient(circle at 80% 90%, color-mix(in oklab, var(--color-info) 12%, transparent), transparent 50%),
+      radial-gradient(circle at 25% 18%, color-mix(in oklab, #22d3ee 22%, transparent), transparent 55%),
+      radial-gradient(circle at 82% 88%, color-mix(in oklab, #c084fc 22%, transparent), transparent 52%),
       linear-gradient(var(--color-surface-2), var(--color-bg));
   }
 }
