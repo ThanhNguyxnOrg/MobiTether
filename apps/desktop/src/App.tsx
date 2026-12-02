@@ -7,6 +7,7 @@ import {
   FileArchive,
   Laptop,
   MonitorPlay,
+  Network,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -16,26 +17,30 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  applyChaosPreset,
   evaluateCapabilities,
   exportPocBundle,
   listDevices,
   openDeeplink,
   probeRemoteAgent,
   readAndroidLogs,
+  readNetworkEvents,
   runDoctor,
   spawnAndroidMirror,
 } from "./api";
 import type {
   CapabilityMatrix,
   CapabilityStatus,
+  ChaosPreset,
   Device,
   DeviceKind,
   DoctorReport,
   LogEntry,
   Platform,
+  TrafficEvent,
 } from "./types";
 
-type NavSection = "devices" | "repro" | "doctor" | "matrix" | "tether";
+type NavSection = "devices" | "repro" | "network" | "doctor" | "matrix" | "tether";
 
 const REMOTE_METHODS = [
   {
@@ -123,6 +128,11 @@ export function App() {
   const [pocRedact, setPocRedact] = useState(true);
   const [pocPreview, setPocPreview] = useState<string | null>(null);
   const [pocStatus, setPocStatus] = useState<string | null>(null);
+
+  // Network & Chaos Lab state
+  const [activePreset, setActivePreset] = useState<ChaosPreset>("clean_realistic");
+  const [networkStatus, setNetworkStatus] = useState<string | null>(null);
+  const [trafficEvents, setTrafficEvents] = useState<TrafficEvent[]>([]);
 
   const selectedDevice = devices.find((d) => d.id === selectedDeviceId) ?? devices[0] ?? null;
 
@@ -238,6 +248,31 @@ export function App() {
     }
   };
 
+  const handleApplyPreset = async (preset: ChaosPreset) => {
+    setActivePreset(preset);
+    if (preset === "clean_realistic") {
+      setPocRealisticMode(true);
+    } else {
+      setPocRealisticMode(false);
+    }
+    try {
+      const rulesCount = await applyChaosPreset(preset);
+      setNetworkStatus(
+        `Preset "${preset.replaceAll("_", " ")}" applied (${rulesCount} active rule(s)).`,
+      );
+    } catch (err) {
+      setNetworkStatus(`Failed to write rules: ${String(err)}`);
+    }
+  };
+
+  const handleRefreshTraffic = async () => {
+    try {
+      setTrafficEvents(await readNetworkEvents(100));
+    } catch (err) {
+      setNetworkStatus(`Failed to read traffic log: ${String(err)}`);
+    }
+  };
+
   return (
     <div className="flex h-screen overflow-hidden bg-slate-950 text-slate-100">
       {/* Sidebar */}
@@ -264,6 +299,12 @@ export function App() {
             onClick={() => setSection("repro")}
             icon={<FileArchive className="h-4 w-4" />}
             label="Repro & PoC Lab"
+          />
+          <NavButton
+            active={section === "network"}
+            onClick={() => setSection("network")}
+            icon={<Network className="h-4 w-4" />}
+            label="Network & Chaos Lab"
           />
           <NavButton
             active={section === "doctor"}
@@ -574,6 +615,95 @@ export function App() {
                 </pre>
               </div>
             )}
+          </div>
+        )}
+
+        {section === "network" && (
+          <div className="mx-auto max-w-4xl space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-semibold text-white">Network &amp; Chaos Lab</h2>
+                <p className="text-sm text-slate-400">
+                  OS-agnostic HTTP/HTTPS capture, 1-click fault injection, and Honest TLS Pinning
+                  detection powered by the <code>mitmproxy</code> sidecar.
+                </p>
+              </div>
+              <button
+                onClick={() => void handleRefreshTraffic()}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-100 hover:bg-slate-700"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Refresh Traffic
+              </button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-4">
+              {(
+                [
+                  ["clean_realistic", "Clean Realistic", "Mock OFF · PoC safe"],
+                  ["slow_3g", "Slow 3G", "+800ms latency"],
+                  ["flaky_backend_500", "Backend 500", "Inject 500 on /api/"],
+                  ["offline_drop", "Offline Drop", "Kill connections"],
+                ] as [ChaosPreset, string, string][]
+              ).map(([key, title, desc]) => (
+                <button
+                  key={key}
+                  onClick={() => void handleApplyPreset(key)}
+                  className={`rounded-xl border p-3.5 text-left transition ${
+                    activePreset === key
+                      ? "border-sky-500/60 bg-sky-500/15"
+                      : "border-slate-800 bg-slate-900/60 hover:border-slate-700"
+                  }`}
+                >
+                  <p className="text-sm font-semibold text-white">{title}</p>
+                  <p className="mt-1 text-xs text-slate-400">{desc}</p>
+                </button>
+              ))}
+            </div>
+
+            {networkStatus && (
+              <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-4 py-2.5 text-xs text-sky-200">
+                {networkStatus}
+              </div>
+            )}
+
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-200">
+                  Captured HTTP/HTTPS &amp; Honest TLS Pinning Events
+                </span>
+                <code className="text-[11px] text-slate-400">
+                  mobitether network start --port 8888
+                </code>
+              </div>
+              {trafficEvents.length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  No captured traffic events yet. Start the mitmproxy sidecar to stream HTTP/HTTPS
+                  requests and TLS pinning alerts here.
+                </p>
+              ) : (
+                <div className="max-h-72 space-y-1.5 overflow-y-auto font-mono text-[11px]">
+                  {trafficEvents.map((ev, idx) => (
+                    <div
+                      key={idx}
+                      className={`rounded border px-2.5 py-1.5 ${
+                        ev.tls_pinned
+                          ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
+                          : ev.status >= 500 || ev.kind === "chaos_dropped"
+                            ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
+                            : "border-slate-800 bg-slate-950 text-slate-300"
+                      }`}
+                    >
+                      <span className="font-semibold">
+                        [{ev.tls_pinned ? "TLS PINNED" : ev.status || "DROP"}] {ev.method}
+                      </span>{" "}
+                      {ev.url} <span className="text-slate-500">({ev.duration_ms}ms)</span>
+                      {ev.note && <div className="mt-0.5 text-[10px] opacity-80">{ev.note}</div>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 

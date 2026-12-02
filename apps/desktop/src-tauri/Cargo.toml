@@ -20,3 +20,4 @@ mobitether-adapter-android = { path = "../../../crates/mobitether-adapter-androi
 mobitether-adapter-ios = { path = "../../../crates/mobitether-adapter-ios" }
 mobitether-agent = { path = "../../../crates/mobitether-agent" }
 mobitether-repro = { path = "../../../crates/mobitether-repro" }
+mobitether-network = { path = "../../../crates/mobitether-network" }

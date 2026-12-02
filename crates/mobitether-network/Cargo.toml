@@ -1,0 +1,12 @@
+[package]
+name = "mobitether-network"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+mobitether-repro.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+thiserror.workspace = true

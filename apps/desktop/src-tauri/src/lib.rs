@@ -96,6 +96,24 @@ fn export_poc_bundle(
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn apply_chaos_preset(preset: mobitether_network::ChaosPreset) -> Result<usize, String> {
+    let rules = preset.to_rules();
+    let count = rules.len();
+    mobitether_network::write_rules(&PathBuf::from(".mobitether/network/rules.json"), &rules)
+        .map_err(|e| e.to_string())?;
+    Ok(count)
+}
+
+#[tauri::command]
+fn read_network_events(limit: usize) -> Result<Vec<mobitether_network::TrafficEvent>, String> {
+    mobitether_network::read_traffic_events(
+        &PathBuf::from(".mobitether/network/events.jsonl"),
+        limit,
+    )
+    .map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -108,6 +126,8 @@ pub fn run() {
             read_android_logs,
             probe_remote_agent,
             export_poc_bundle,
+            apply_chaos_preset,
+            read_network_events,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MobiTether desktop application");

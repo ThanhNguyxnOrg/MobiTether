@@ -92,8 +92,52 @@ enum Commands {
         #[command(subcommand)]
         action: ReproAction,
     },
+    /// Manage Network & Chaos Lab (mitmproxy sidecar, chaos presets, redacted HAR export)
+    Network {
+        #[command(subcommand)]
+        action: NetworkAction,
+    },
     /// Start the Model Context Protocol (MCP) server over stdio for AI coding agents
     Mcp,
+}
+
+#[derive(Subcommand)]
+enum NetworkAction {
+    /// Apply a 1-click Chaos or Clean Realistic preset
+    Preset {
+        #[arg(long, value_enum)]
+        preset: CliChaosPreset,
+        #[arg(long, default_value = ".mobitether/network/rules.json")]
+        rules: PathBuf,
+    },
+    /// Start the mitmdump sidecar with MobiTether's Honest TLS Pinning & Chaos addon
+    Start {
+        #[arg(long, default_value_t = 8888)]
+        port: u16,
+        #[arg(long, default_value = "sidecars/mitmproxy-addon/addon.py")]
+        addon: PathBuf,
+        #[arg(long, default_value = ".mobitether/network/rules.json")]
+        rules: PathBuf,
+        #[arg(long, default_value = ".mobitether/network/events.jsonl")]
+        events: PathBuf,
+    },
+    /// Export captured JSONL traffic events to a standards-compliant HAR 1.2 file
+    ExportHar {
+        #[arg(long, default_value = ".mobitether/network/events.jsonl")]
+        events: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value_t = true)]
+        redact: bool,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum CliChaosPreset {
+    CleanRealistic,
+    Slow3g,
+    FlakyBackend500,
+    OfflineDrop,
 }
 
 #[derive(Subcommand)]
@@ -355,6 +399,45 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             ReproAction::Inspect { bundle } => {
                 let manifest = mobitether_repro::inspect_repro_bundle(&bundle)?;
                 println!("{}", serde_json::to_string_pretty(&manifest)?);
+            }
+        },
+        Commands::Network { action } => match action {
+            NetworkAction::Preset { preset, rules } => {
+                let mapped = match preset {
+                    CliChaosPreset::CleanRealistic => mobitether_network::ChaosPreset::CleanRealistic,
+                    CliChaosPreset::Slow3g => mobitether_network::ChaosPreset::Slow3g,
+                    CliChaosPreset::FlakyBackend500 => {
+                        mobitether_network::ChaosPreset::FlakyBackend500
+                    }
+                    CliChaosPreset::OfflineDrop => mobitether_network::ChaosPreset::OfflineDrop,
+                };
+                let generated = mapped.to_rules();
+                mobitether_network::write_rules(&rules, &generated)?;
+                println!(
+                    "Applied preset ({} active rule(s)) -> {}",
+                    generated.len(),
+                    rules.display()
+                );
+            }
+            NetworkAction::Start {
+                port,
+                addon,
+                rules,
+                events,
+            } => {
+                let pid = mobitether_network::spawn_mitmdump(port, &addon, &rules, &events)?;
+                println!(
+                    "Started mitmdump Network & Chaos Lab sidecar (pid={pid}) on port {port}"
+                );
+            }
+            NetworkAction::ExportHar {
+                events,
+                out,
+                redact,
+            } => {
+                let parsed = mobitether_network::read_traffic_events(&events, 5000)?;
+                let count = mobitether_network::export_har(&parsed, &out, redact)?;
+                println!("Exported {count} traffic event(s) -> {}", out.display());
             }
         },
         Commands::Mcp => {

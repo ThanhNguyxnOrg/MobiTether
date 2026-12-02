@@ -24,3 +24,5 @@ Thumbs.db
 .mobitether/
 *.har
 *.mp4
+__pycache__/
+*.pyc

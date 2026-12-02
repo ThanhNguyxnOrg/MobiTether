@@ -94,3 +94,18 @@ export interface ExportedBundle {
   bytes: number;
   markdown_preview: string;
 }
+
+export type ChaosPreset = "clean_realistic" | "slow_3g" | "flaky_backend_500" | "offline_drop";
+
+export interface TrafficEvent {
+  timestamp: string | null;
+  kind: string;
+  method: string;
+  url: string;
+  status: number;
+  duration_ms: number;
+  mocked: boolean;
+  chaos_applied: string | null;
+  tls_pinned: boolean;
+  note: string | null;
+}

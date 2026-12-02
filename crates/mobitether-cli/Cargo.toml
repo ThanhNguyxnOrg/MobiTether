@@ -10,6 +10,7 @@ mobitether-adapter-android.workspace = true
 mobitether-adapter-ios.workspace = true
 mobitether-agent.workspace = true
 mobitether-repro.workspace = true
+mobitether-network.workspace = true
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true

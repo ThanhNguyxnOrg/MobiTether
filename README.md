@@ -40,12 +40,15 @@ MobiTether/
 │   ├── mobitether-adapter-ios/    # Dual-engine iOS: native macOS simctl + No-Mac Windows/Linux USB (go-ios)
 │   ├── mobitether-agent/          # BYOI Remote Mac Worker daemon + authenticated client (LAN/Tailscale/SSH)
 │   ├── mobitether-repro/          # Repro Lab: Realistic PoC .zip bundles, poc-report.md, Auto-Redact engine
+│   ├── mobitether-network/        # Network & Chaos Lab: mitmproxy sidecar, 1-click chaos presets, HAR 1.2
 │   └── mobitether-cli/            # Unified CLI + Model Context Protocol (`mobitether mcp`) stdio server
+├── sidecars/
+│   └── mitmproxy-addon/           # Python mitmproxy addon with Honest TLS Pinning & dynamic Chaos rules
 └── apps/
     └── desktop/                   # Tauri 2 + React + TypeScript Desktop Workbench
 ```
 
-## Quick Start (Phase 2 — Dual-Platform + Repro & PoC Lab)
+## Quick Start (Phase 3 — Dual-Platform + Repro Lab + Network & Chaos Lab)
 
 ### 1. Run Rust tests, CLI & MCP Server
 ```bash
@@ -60,10 +63,14 @@ cargo run -p mobitether-cli -- devices
 # Launch interactive Android control + uncut PoC MP4 recording with touch indicators
 cargo run -p mobitether-cli -- mirror --device-id emulator-5554 --show-touches --record ./poc.mp4
 
+# Apply a Network Chaos preset & start mitmproxy sidecar
+cargo run -p mobitether-cli -- network preset --preset flaky-backend500
+cargo run -p mobitether-cli -- network start --port 8888
+
 # Export a 1-click Realistic PoC Bundle (.zip + poc-report.md + auto-redacted logs)
 cargo run -p mobitether-cli -- repro create --title "Auth Flow PoC" --device-name "iPhone 16 Pro" --platform ios --kind physical --step "Launch clean client" --step "Trigger auth flow" --out ./poc-bundle.zip
 
-# Start MCP stdio server for Claude Code / Cursor / Codex / Antigravity
+# Start MCP stdio server (9 tools) for Claude Code / Cursor / Codex / Antigravity
 cargo run -p mobitether-cli -- mcp
 ```
 

@@ -209,3 +209,21 @@ export async function exportPocBundle(
     markdown_preview: `# ${request.title}\n\n- **Session Mode**: \`${request.mode}\`\n- **Network Mock**: \`${request.network_mock_active ? "ON" : "OFF"}\`\n- **Device**: \`${request.device_name}\` (${request.platform} ${request.device_kind})\n\n## Steps to Reproduce\n${request.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}\n`,
   };
 }
+
+export async function applyChaosPreset(
+  preset: import("./types").ChaosPreset,
+): Promise<number> {
+  if (isTauriRuntime()) {
+    return invoke<number>("apply_chaos_preset", { preset });
+  }
+  return preset === "clean_realistic" ? 0 : 1;
+}
+
+export async function readNetworkEvents(
+  limit = 100,
+): Promise<import("./types").TrafficEvent[]> {
+  if (isTauriRuntime()) {
+    return invoke<import("./types").TrafficEvent[]>("read_network_events", { limit });
+  }
+  return [];
+}

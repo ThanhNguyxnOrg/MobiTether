@@ -236,6 +236,29 @@ fn tool_definitions() -> Value {
                     "out_zip": { "type": "string" }
                 }
             }
+        },
+        {
+            "name": "apply_chaos_preset",
+            "description": "Write a 1-click Network & Chaos Lab preset (clean_realistic, slow_3g, flaky_backend_500, offline_drop) for the mitmproxy sidecar.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["preset"],
+                "properties": {
+                    "preset": { "type": "string", "enum": ["clean_realistic", "slow_3g", "flaky_backend_500", "offline_drop"] },
+                    "rules_path": { "type": "string", "default": ".mobitether/network/rules.json" }
+                }
+            }
+        },
+        {
+            "name": "read_network_events",
+            "description": "Read captured HTTP/HTTPS traffic and Honest TLS Pinning events emitted by the mitmproxy sidecar.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "events_path": { "type": "string", "default": ".mobitether/network/events.jsonl" },
+                    "limit": { "type": "integer", "default": 100 }
+                }
+            }
         }
     ])
 }
@@ -375,6 +398,34 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
             let exported = mobitether_repro::export_repro_bundle(&req, &out_zip)
                 .map_err(|e| e.to_string())?;
             Ok(serde_json::to_value(exported).unwrap())
+        }
+        "apply_chaos_preset" => {
+            let preset = match args["preset"].as_str() {
+                Some("clean_realistic") => mobitether_network::ChaosPreset::CleanRealistic,
+                Some("slow_3g") => mobitether_network::ChaosPreset::Slow3g,
+                Some("flaky_backend_500") => mobitether_network::ChaosPreset::FlakyBackend500,
+                Some("offline_drop") => mobitether_network::ChaosPreset::OfflineDrop,
+                _ => return Err("preset must be clean_realistic, slow_3g, flaky_backend_500, or offline_drop".to_string()),
+            };
+            let rules_path = PathBuf::from(
+                args["rules_path"]
+                    .as_str()
+                    .unwrap_or(".mobitether/network/rules.json"),
+            );
+            let rules = preset.to_rules();
+            mobitether_network::write_rules(&rules_path, &rules).map_err(|e| e.to_string())?;
+            Ok(json!({ "ok": true, "rules_count": rules.len(), "rules_path": rules_path }))
+        }
+        "read_network_events" => {
+            let events_path = PathBuf::from(
+                args["events_path"]
+                    .as_str()
+                    .unwrap_or(".mobitether/network/events.jsonl"),
+            );
+            let limit = args["limit"].as_u64().unwrap_or(100) as usize;
+            let events = mobitether_network::read_traffic_events(&events_path, limit)
+                .map_err(|e| e.to_string())?;
+            Ok(serde_json::to_value(events).unwrap())
         }
         other => Err(format!("unknown tool: {other}")),
     }
