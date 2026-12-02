@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="t d">
+<title id="t">MobiTether — Cross-platform Mobile App Testing &amp; Debugging Workbench</title><desc id="d">Dark technology banner showing MobiTether's connected Android and iOS device workbench, local-first BYOI model, and testing capabilities.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#020817"/><stop offset=".6" stop-color="#07122d"/><stop offset="1" stop-color="#12072b"/></linearGradient>
+ <linearGradient id="neon"><stop stop-color="#18efff"/><stop offset=".48" stop-color="#168bff"/><stop offset="1" stop-color="#d52cff"/></linearGradient>
+ <linearGradient id="glass" x2="1" y2="1"><stop stop-color="#123b80"/><stop offset="1" stop-color="#080f2a"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#087fff" stop-opacity=".48"/><stop offset="1" stop-color="#087fff" stop-opacity="0"/></radialGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="34"/></filter><filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1280" height="640" fill="url(#bg)"/><ellipse cx="180" cy="260" rx="260" ry="260" fill="url(#halo)" filter="url(#blur)"/><ellipse cx="1100" cy="190" rx="270" ry="250" fill="url(#halo)" filter="url(#blur)"/>
+<g opacity=".16" stroke="#3984d9"><path d="M0 80H1280M0 160H1280M0 240H1280M0 320H1280M0 400H1280M0 480H1280M0 560H1280"/><path d="M80 0V640M160 0V640M240 0V640M320 0V640M400 0V640M480 0V640M560 0V640M640 0V640M720 0V640M800 0V640M880 0V640M960 0V640M1040 0V640M1120 0V640M1200 0V640"/></g>
+<path d="M0 510Q320 370 630 520T1280 470" fill="none" stroke="url(#neon)" stroke-opacity=".38" stroke-width="2"/>
+<!-- brand emblem -->
+<g transform="translate(70 150)" filter="url(#glow)">
+ <rect x="64" y="0" width="158" height="280" rx="35" transform="rotate(10 143 140)" fill="#07132f" stroke="url(#neon)" stroke-width="9"/>
+ <rect x="82" y="20" width="122" height="242" rx="25" transform="rotate(10 143 140)" fill="url(#glass)"/>
+ <path d="M117 116l43 35-39 36-8-62z" fill="#20dcff"/><path d="M164 151l43-35-8 70z" fill="#bc39ff"/>
+ <path d="M18 145C28 52 181 8 281 77c67 47 30 111-62 142C127 257 16 224 18 145Z" fill="none" stroke="#09286e" stroke-width="22"/>
+ <path d="M18 145C28 52 181 8 281 77c67 47 30 111-62 142C127 257 16 224 18 145Z" fill="none" stroke="url(#neon)" stroke-width="15" stroke-linecap="round"/>
+</g>
+<text x="390" y="250" fill="#f8fbff" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="88" font-weight="750" letter-spacing="-4">Mobi<tspan fill="url(#neon)">Tether</tspan></text>
+<text x="396" y="295" fill="#d8e5ff" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="21">Cross-platform Mobile App Testing &amp; Debugging Workbench</text>
+<rect x="395" y="326" width="270" height="48" rx="24" fill="#09172f" stroke="url(#neon)" stroke-width="2"/><path d="M420 350l10 10 19-22" fill="none" stroke="#29e9ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><text x="465" y="358" fill="#f4f8ff" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="600">Local-first · BYOI</text>
+<!-- device pair -->
+<g transform="translate(920 42)">
+ <rect width="112" height="220" rx="23" fill="#08142e" stroke="#0bcaf8" stroke-width="4"/><rect x="8" y="10" width="96" height="200" rx="17" fill="#07112b"/><path d="M43 35h26" stroke="#203c78" stroke-width="6" stroke-linecap="round"/><g fill="#24d6a0"><rect x="35" y="83" width="42" height="45" rx="8"/><path d="M30 88l-7 21m64-21 7 21M44 76l-5-10m30 10 5-10" stroke="#24d6a0" stroke-width="6" stroke-linecap="round"/></g>
+ <rect x="140" y="28" width="112" height="220" rx="23" fill="#0a102c" stroke="#8955ff" stroke-width="4"/><rect x="148" y="38" width="96" height="200" rx="17" fill="#080e29"/><path d="M184 64h24" stroke="#293b80" stroke-width="6" stroke-linecap="round"/><path d="M196 105c-22 0-33 28-17 43l17 16 17-16c16-15 5-43-17-43z" fill="#b5c6ff"/>
+</g>
+<!-- workbench panel -->
+<g transform="translate(824 312) rotate(-6)">
+ <rect width="405" height="230" rx="17" fill="#08132b" stroke="url(#neon)" stroke-width="3"/><path d="M0 42h405" stroke="#203b70" stroke-width="2"/>
+ <circle cx="23" cy="21" r="5" fill="#fa4b9b"/><circle cx="43" cy="21" r="5" fill="#24d8c0"/><circle cx="63" cy="21" r="5" fill="#3e83ff"/>
+ <text x="24" y="76" fill="#e9f2ff" font-family="Inter,Arial,sans-serif" font-size="17" font-weight="700">MobiTether</text>
+ <rect x="18" y="92" width="112" height="28" rx="7" fill="#0d3e79"/><text x="34" y="111" fill="#4eeaff" font-family="Arial,sans-serif" font-size="12">Devices</text><text x="34" y="147" fill="#9fb6dc" font-family="Arial,sans-serif" font-size="12">Doctor</text><text x="34" y="177" fill="#9fb6dc" font-family="Arial,sans-serif" font-size="12">Capability Matrix</text>
+ <rect x="148" y="91" width="238" height="55" rx="9" fill="#0c1c3b" stroke="#1b427c"/><circle cx="168" cy="118" r="5" fill="#25d7a0"/><text x="184" y="115" fill="#edf5ff" font-family="Arial,sans-serif" font-size="13">Android device</text><text x="184" y="132" fill="#6eddb8" font-family="Arial,sans-serif" font-size="10">Connected</text>
+ <rect x="148" y="156" width="238" height="55" rx="9" fill="#0c1c3b" stroke="#1b427c"/><circle cx="168" cy="183" r="5" fill="#25d7a0"/><text x="184" y="180" fill="#edf5ff" font-family="Arial,sans-serif" font-size="13">iOS device</text><text x="184" y="197" fill="#6eddb8" font-family="Arial,sans-serif" font-size="10">Connected</text>
+</g>
+<g font-family="Inter,Segoe UI,Arial,sans-serif" text-anchor="middle" fill="#e5efff" font-size="15">
+ <g stroke="#269cff" stroke-width="3" fill="none"><rect x="82" y="492" width="28" height="45" rx="5"/><path d="M90 528h12"/><path d="M315 493l-16 27h15l-5 25 22-34h-16l7-18z" stroke-linejoin="round"/><path d="M555 499l20-12 20 12-20 12zM555 499v25l20 12 20-12v-25M575 511v25"/><path d="M790 527c-16 0-18-22-2-26 3-16 28-17 34-2 16 1 18 25 0 28h-32z"/><rect x="1025" y="495" width="35" height="35" rx="5"/></g>
+ <text x="96" y="564">Unified Device</text><text x="96" y="584">Management</text><text x="316" y="564">Advanced Debugging</text><text x="316" y="584">Tools</text><text x="575" y="564">Reproducible Test</text><text x="575" y="584">Workflows</text><text x="806" y="564">BYOI Remote</text><text x="806" y="584">Mac Agent</text><text x="1042" y="564">MCP &amp; AI</text><text x="1042" y="584">Integration</text>
+</g>
+<text x="82" y="625" fill="#f7fbff" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="22" font-weight="700">Test Smarter. <tspan fill="#1bcaff">Debug Deeper.</tspan> <tspan fill="#d44bff">Ship Faster.</tspan></text>
+</svg>

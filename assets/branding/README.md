@@ -21,4 +21,8 @@ With ImageMagick:
 magick -background none -density 192 mark/mobitether-mark.svg -resize 512x512 mobitether-mark.png
 ```
 
-This PR adds the brand asset only. It does not change Tauri configuration, application UI, or the release/build pipeline.
+## Social preview
+
+`social-preview/mobitether-social-preview.svg` is a 1280 × 640 dark-tech banner for repository cards and project listings. It shares the cyan-to-violet visual language and summarizes the local-first BYOI positioning and core capabilities.
+
+This PR adds brand assets only. It does not change Tauri configuration, application UI, or the release/build pipeline.
