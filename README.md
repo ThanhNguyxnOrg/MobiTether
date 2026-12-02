@@ -1,30 +1,38 @@
-# MobiTether
+<p align="center">
+  <img src="assets/branding/mark/mobitether-mark.svg" alt="MobiTether" width="96" height="96" />
+</p>
 
-**Local-first, cross-platform Mobile App Testing & Debugging Workbench (BYOI — Bring Your Own Infrastructure).**
+<h1 align="center">MobiTether</h1>
 
-> *Your devices. Your machines. Your control.*
-
-MobiTether is a lightweight desktop workbench (**Tauri 2 + React/TypeScript + Rust**) that unifies Android & iOS app testing, **Repro Lab** (reproducible bug bundles), **Network & Chaos Lab**, **Oracle Studio**, and a **BYOI Remote Mac Agent** so Windows/Linux developers can tether to their own Mac (LAN / Tailscale / WireGuard / SSH) without hosted device farms or cloud accounts.
+<p align="center">
+  <strong>Local-first, cross-platform Mobile App Testing &amp; Debugging Workbench (BYOI — Bring Your Own Infrastructure).</strong><br/>
+  <em>Your devices. Your machines. Your control.</em>
+</p>
 
 ---
 
-## Why MobiTether?
+MobiTether is a lightweight desktop workbench (**Tauri 2 + React 19 + TypeScript + Rust**) backed by a unified **CLI**, **Local REST API**, and **12-tool MCP Server** for AI coding agents. It unifies Android &amp; iOS debugging, **Repro &amp; PoC Studio**, **Network &amp; Chaos Lab**, **Oracle &amp; Recipe Studio**, and a **BYOI Remote Mac Agent** so Windows/Linux developers can tether to their own Mac over LAN, Tailscale, WireGuard, or SSH — with zero hosted device farms and zero cloud accounts.
 
-Instead of rebuilding emulators, ADB, `scrcpy`, `mitmproxy`, or `agent-device`, MobiTether acts as a **thin local Core Orchestrator** focused on the 4 gaps backed by mobile SE research:
+---
 
-1. **Honest Environment Doctor & Capability Matrix** — Separates environment/toolchain failures from real app bugs and explicitly reports what each device/OS can and cannot do (`Supported`, `Partial`, `RemoteMacRequired`, `RequiresDebugBuild`, `Unsupported`).
-2. **Repro Lab (Unified Session Timeline & Reproduction Bundle)** — Synchronizes user actions, device state, logs, crashes, network traffic, and video into a portable bundle for developers, QA, and AI agents.
-3. **BYOI Remote Mac Tether (`mobitether-agent`)** — Guided wizard for LAN (Bonjour/mDNS), Tailscale, WireGuard, SSH, or user-rented Cloud Mac — zero centrally hosted infrastructure, zero public port exposure.
-4. **Network & Chaos Lab + Oracle Studio** — Couples mobile UX testing with HTTP/HTTPS inspection, mocking, latency/offline fault injection, deterministic assertions, and accessibility audits.
+## Core Capabilities
+
+1. **Honest Environment Doctor &amp; Capability Matrix** — Separates toolchain/environment failures from real app bugs and honestly reports what each OS/device supports (`Supported`, `Partial`, `RemoteMacRequired`, `RequiresDebugBuild`, `Unsupported`).
+2. **Dual-Platform Workbench + Flight Recorder** — Live Android screen mirroring &amp; uncut MP4 recording (`scrcpy --show-touches`), No-Mac physical iPhone USB control (`go-ios`, MIT), native macOS `simctl`, deep links, Logcat crash/ANR tagging, and a synchronized session timeline.
+3. **Repro &amp; PoC Studio** — 1-click `.zip` Reproduction / Security PoC bundles (`poc-report.md`, `manifest.json`, `timeline.jsonl`, `logs.jsonl`, `crash.txt`, attached MP4/PNGs) with **Auto-Redaction** (Bearer/JWT/cookies/secrets), **Realistic PoC Mode** (`Network Mock OFF`, `Proxy Tampering OFF`), and an 8-point **Triage Readiness** checklist.
+4. **BYOI Remote Mac Tether (`mobitether-agent`)** — Guided 3-step wizard for LAN, Tailscale, WireGuard, SSH tunnel, or user-rented Cloud Mac with one-time Bearer pairing tokens.
+5. **Network &amp; Chaos Lab (`mitmproxy` sidecar)** — HTTP/HTTPS waterfall inspection, **Honest TLS Pinning / MTProto reporting** (`tls_failed_client` — never faked), 1-click Chaos presets (`Clean Realistic`, `Slow 3G`, `Flaky Backend 500`, `Offline Drop`), and redacted HAR 1.2 export.
+6. **QA Intelligence: Oracle Studio &amp; Recipe Studio** — Deterministic pass/fail assertions (`no_crashes`, `no_http_5xx`, `max_latency_ms`, `realistic_poc_integrity`), WCAG 2.2 / Apple HIG / Material 3 accessibility auditing, and portable cross-platform JSON test recipes.
 
 ---
 
 ## Documentation
 
-- [01. Competitive Analysis & Technical Research Dossier](docs/01-competitive-analysis.md)
-- [02. System Architecture & Honest Capability Matrix](docs/02-architecture-and-capability-matrix.md)
-- [03. Implementation Plan & MVP Roadmap](docs/03-roadmap-and-mvp-plan.md)
-- [04. Evidence-Based Literature Review & Product Decisions](docs/04-literature-review-and-product-decisions.md)
+- [01. Competitive Analysis &amp; Technical Research Dossier](docs/01-competitive-analysis.md)
+- [02. System Architecture &amp; Honest Capability Matrix](docs/02-architecture-and-capability-matrix.md)
+- [03. Implementation Plan &amp; MVP Roadmap](docs/03-roadmap-and-mvp-plan.md)
+- [04. Evidence-Based Literature Review &amp; Product Decisions](docs/04-literature-review-and-product-decisions.md)
+- [05. MCP Server, Local REST API &amp; CI Integration Guide](docs/05-mcp-and-cli-integration.md)
 
 ---
 
@@ -32,26 +40,32 @@ Instead of rebuilding emulators, ADB, `scrcpy`, `mitmproxy`, or `agent-device`, 
 
 ```text
 MobiTether/
-├── docs/                          # Research, Architecture, Literature Review, Roadmap
+├── assets/branding/               # Official MobiTether standalone SVG mark & usage guide
+├── docs/                          # Research, Architecture, Literature Review, Roadmap, MCP/CLI Guide
 ├── crates/
 │   ├── mobitether-domain/         # Shared domain types, CapabilityMatrix, TimelineEvent, ReproBundle
-│   ├── mobitether-core/           # Core Orchestrator, Environment Doctor, Capability Evaluator, Event Bus
+│   ├── mobitether-core/           # Core Orchestrator, Environment Doctor, Capability Evaluator
 │   ├── mobitether-adapter-android/# ADB device discovery, APK lifecycle, deep links, Logcat crash parser, scrcpy
 │   ├── mobitether-adapter-ios/    # Dual-engine iOS: native macOS simctl + No-Mac Windows/Linux USB (go-ios)
 │   ├── mobitether-agent/          # BYOI Remote Mac Worker daemon + authenticated client (LAN/Tailscale/SSH)
-│   ├── mobitether-repro/          # Repro Lab: Realistic PoC .zip bundles, poc-report.md, Auto-Redact engine
+│   ├── mobitether-repro/          # Repro & PoC Studio: .zip bundles, poc-report.md, Auto-Redact engine
 │   ├── mobitether-network/        # Network & Chaos Lab: mitmproxy sidecar, 1-click chaos presets, HAR 1.2
-│   └── mobitether-cli/            # Unified CLI + Model Context Protocol (`mobitether mcp`) stdio server
+│   ├── mobitether-oracle/         # QA Intelligence: deterministic assertions, WCAG/HIG a11y audit, Recipes
+│   └── mobitether-cli/            # Unified CLI + Local REST API (`serve`) + 12-tool MCP Server (`mcp`)
 ├── sidecars/
 │   └── mitmproxy-addon/           # Python mitmproxy addon with Honest TLS Pinning & dynamic Chaos rules
 └── apps/
-    └── desktop/                   # Tauri 2 + React + TypeScript Desktop Workbench
+    └── desktop/                   # Tauri 2 + React 19 + TypeScript + Tailwind v4 IDE Workbench
 ```
 
-## Quick Start (Phase 3 — Dual-Platform + Repro Lab + Network & Chaos Lab)
+---
 
-### 1. Run Rust tests, CLI & MCP Server
+## Quick Start
+
+### 1. Run Tests, CLI, Local REST API &amp; MCP Server
+
 ```bash
+# Run full Rust workspace test suite (9 crates)
 cargo test --workspace
 
 # Pre-flight Environment Doctor
@@ -70,20 +84,28 @@ cargo run -p mobitether-cli -- network start --port 8888
 # Export a 1-click Realistic PoC Bundle (.zip + poc-report.md + auto-redacted logs)
 cargo run -p mobitether-cli -- repro create --title "Auth Flow PoC" --device-name "iPhone 16 Pro" --platform ios --kind physical --step "Launch clean client" --step "Trigger auth flow" --out ./poc-bundle.zip
 
-# Start MCP stdio server (9 tools) for Claude Code / Cursor / Codex / Antigravity
+# Validate a cross-platform Recipe & run deterministic Oracle checks
+cargo run -p mobitether-cli -- recipe templates
+cargo run -p mobitether-cli -- oracle check --max-latency-ms 2000
+
+# Start 12-tool MCP stdio server (Claude Code / Cursor / Codex / Antigravity)
 cargo run -p mobitether-cli -- mcp
+
+# Start Local REST API server (127.0.0.1:9460)
+cargo run -p mobitether-cli -- serve --bind 127.0.0.1:9460
 ```
 
 ### 2. Run BYOI Remote Mac Agent (on your own Mac)
+
 ```bash
-# Default binds to localhost:9470 (use with SSH tunnel or pass your Tailscale/LAN IP)
 cargo run -p mobitether-agent -- --bind 127.0.0.1:9470
 ```
 
-### 3. Run Desktop Frontend (Vite dev / Tauri 2)
+### 3. Run Desktop Workbench (Vite / Tauri 2)
+
 ```bash
 cd apps/desktop
 pnpm install
-pnpm dev        # Frontend preview
-pnpm tauri dev  # Full Tauri 2 desktop app
+pnpm dev        # Browser preview (with built-in mock fixtures)
+pnpm tauri dev  # Full native Tauri 2 desktop app
 ```

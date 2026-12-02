@@ -1,4 +1,5 @@
 mod mcp;
+mod server;
 
 use std::path::PathBuf;
 
@@ -109,6 +110,11 @@ enum Commands {
     },
     /// Start the Model Context Protocol (MCP) server over stdio for AI coding agents
     Mcp,
+    /// Start the local REST API server (default 127.0.0.1:9460) for scripts, plugins, and CI
+    Serve {
+        #[arg(long, default_value = "127.0.0.1:9460")]
+        bind: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -607,6 +613,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         Commands::Mcp => {
             mcp::run_mcp_stdio_server().await?;
+        }
+        Commands::Serve { bind } => {
+            server::run_local_api_server(&bind).await?;
         }
     }
 

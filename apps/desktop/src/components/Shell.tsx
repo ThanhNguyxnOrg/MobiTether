@@ -46,10 +46,14 @@ export function IconRail({ wb }: { wb: Workbench }) {
   return (
     <aside className="flex w-[52px] shrink-0 flex-col items-center gap-1 border-r border-line bg-surface py-2.5">
       <div
-        className="mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-violet text-[13px] font-bold text-white shadow-[0_4px_16px_-4px_var(--color-accent)]"
+        className="mb-2 flex h-9 w-9 items-center justify-center rounded-lg p-0.5"
         title="MobiTether"
       >
-        M
+        <img
+          src="/mobitether-mark.svg"
+          alt="MobiTether"
+          className="h-8 w-8 object-contain"
+        />
       </div>
       {NAV.map((n) => {
         const active = wb.view === n.id;

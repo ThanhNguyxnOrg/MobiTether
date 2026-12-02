@@ -13,6 +13,7 @@ mobitether-repro.workspace = true
 mobitether-network.workspace = true
 mobitether-oracle.workspace = true
 clap.workspace = true
+axum.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

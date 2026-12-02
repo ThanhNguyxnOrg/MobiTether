@@ -1,0 +1,60 @@
+name: Release Binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-binaries:
+    name: Build CLI & BYOI Agent (${{ matrix.target }})
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            ext: ""
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            ext: ""
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            ext: ".exe"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build mobitether CLI & mobitether-agent
+        run: cargo build --release --target ${{ matrix.target }} -p mobitether-cli -p mobitether-agent
+      - name: Package release archive
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp target/${{ matrix.target }}/release/mobitether-cli${{ matrix.ext }} dist/mobitether${{ matrix.ext }}
+          cp target/${{ matrix.target }}/release/mobitether-agent${{ matrix.ext }} dist/mobitether-agent${{ matrix.ext }}
+          cp -r sidecars/mitmproxy-addon dist/mitmproxy-addon
+          tar -czf mobitether-${{ matrix.target }}.tar.gz -C dist .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobitether-${{ matrix.target }}
+          path: mobitether-${{ matrix.target }}.tar.gz
+
+  publish-release:
+    needs: build-binaries
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/*.tar.gz
