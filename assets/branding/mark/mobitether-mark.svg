@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">MobiTether standalone mark</title>
+  <desc id="desc">A tilted mobile device wrapped by a luminous cyan-to-violet tether orbit, with a split forward-motion glyph on the screen.</desc>
+  <defs>
+    <linearGradient id="shell" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#102b72"/>
+      <stop offset="0.48" stop-color="#07143b"/>
+      <stop offset="1" stop-color="#24105e"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#18ecff"/>
+      <stop offset="0.42" stop-color="#168bff"/>
+      <stop offset="0.76" stop-color="#3152f4"/>
+      <stop offset="1" stop-color="#c52cff"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0.92" y2="1">
+      <stop offset="0" stop-color="#123c91"/>
+      <stop offset="0.5" stop-color="#081b54"/>
+      <stop offset="1" stop-color="#190d4c"/>
+    </linearGradient>
+    <linearGradient id="screenSheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#62eaff" stop-opacity="0.3"/>
+      <stop offset="0.45" stop-color="#318cff" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#d431ff" stop-opacity="0.25"/>
+    </linearGradient>
+    <linearGradient id="orbit" x1="0" y1="0" x2="1" y2="0.1">
+      <stop offset="0" stop-color="#20efff"/>
+      <stop offset="0.4" stop-color="#13baff"/>
+      <stop offset="0.72" stop-color="#5864ff"/>
+      <stop offset="1" stop-color="#e42bff"/>
+    </linearGradient>
+    <linearGradient id="glyphLeft" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#42f5ff"/>
+      <stop offset="1" stop-color="#078cff"/>
+    </linearGradient>
+    <linearGradient id="glyphRight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22caff"/>
+      <stop offset="1" stop-color="#e73aff"/>
+    </linearGradient>
+    <filter id="softGlow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Rear half of the tether orbit. -->
+  <path d="M79 246 C121 170 248 151 365 196 C437 224 465 273 431 312 C381 370 207 373 104 326 C58 305 55 276 79 246Z"
+        fill="none" stroke="#102a79" stroke-width="31" stroke-linecap="round" opacity="0.94"/>
+  <path d="M79 246 C121 170 248 151 365 196 C437 224 465 273 431 312 C381 370 207 373 104 326 C58 305 55 276 79 246Z"
+        fill="none" stroke="url(#orbit)" stroke-width="23" stroke-linecap="round" opacity="0.76" filter="url(#softGlow)"/>
+
+  <!-- Device body. -->
+  <g transform="rotate(11 256 256)">
+    <rect x="137" y="42" width="238" height="426" rx="51" fill="url(#shell)" stroke="#112a75" stroke-width="8"/>
+    <rect x="145" y="49" width="222" height="411" rx="43" fill="url(#rim)"/>
+    <rect x="153" y="57" width="206" height="395" rx="37" fill="#07143b" stroke="#07102f" stroke-width="5"/>
+    <rect x="162" y="66" width="188" height="377" rx="29" fill="url(#screen)"/>
+    <path d="M169 96 Q171 75 194 72 L319 72 Q341 75 344 99 L344 147 Q277 195 163 264 L163 103Z"
+          fill="url(#screenSheen)"/>
+    <path d="M168 358 Q244 319 350 259 L350 405 Q346 435 318 438 L194 438 Q167 434 164 407Z"
+          fill="#6b2cff" opacity="0.08"/>
+    <rect x="230" y="80" width="52" height="12" rx="6" fill="#02091f" stroke="#1b3c85" stroke-width="1.5"/>
+    <path d="M193 232 L250 280 L198 333 Q189 339 187 327 L177 245 Q176 231 193 232Z"
+          fill="url(#glyphLeft)" stroke="#74f5ff" stroke-opacity="0.8" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M267 280 L329 232 Q340 224 338 243 L325 326 Q323 340 312 333Z"
+          fill="url(#glyphRight)" stroke="#8b8dff" stroke-opacity="0.72" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M181 110 Q187 91 207 91" fill="none" stroke="#7beeff" stroke-width="3" stroke-linecap="round" opacity="0.62"/>
+    <path d="M190 421 Q256 442 320 420" fill="none" stroke="#bc5bff" stroke-width="2.5" stroke-linecap="round" opacity="0.48"/>
+  </g>
+
+  <!-- Front-facing orbit segments; intentionally cross the device to read as a tether. -->
+  <path d="M66 249 C111 174 248 160 369 204" fill="none" stroke="#05265f" stroke-width="36" stroke-linecap="round"/>
+  <path d="M66 249 C111 174 248 160 369 204" fill="none" stroke="url(#orbit)" stroke-width="27" stroke-linecap="round" filter="url(#softGlow)"/>
+  <path d="M369 204 C439 230 465 277 428 315 C376 368 214 373 105 326" fill="none" stroke="#091c59" stroke-width="34" stroke-linecap="round"/>
+  <path d="M369 204 C439 230 465 277 428 315 C376 368 214 373 105 326" fill="none" stroke="url(#orbit)" stroke-width="24" stroke-linecap="round" filter="url(#softGlow)"/>
+  <path d="M73 245 C121 186 232 169 329 191" fill="none" stroke="#a3fbff" stroke-width="2.4" stroke-linecap="round" opacity="0.72"/>
+  <path d="M164 348 C263 373 370 355 421 317" fill="none" stroke="#b3a7ff" stroke-width="2" stroke-linecap="round" opacity="0.62"/>
+</svg>
