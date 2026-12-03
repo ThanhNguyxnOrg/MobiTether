@@ -14,6 +14,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+tokio = { version = "1.43", features = ["time"] }
 mobitether-domain = { path = "../../../crates/mobitether-domain" }
 mobitether-core = { path = "../../../crates/mobitether-core" }
 mobitether-adapter-android = { path = "../../../crates/mobitether-adapter-android" }
