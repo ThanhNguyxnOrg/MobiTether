@@ -245,6 +245,20 @@ export async function readNetworkEvents(
   return PREVIEW_TRAFFIC.slice(-limit);
 }
 
+export async function startNetworkProxy(port = 8888): Promise<number> {
+  if (isTauriRuntime()) {
+    return invoke<number>("start_network_proxy", { port });
+  }
+  return 48888;
+}
+
+export async function exportHarFile(outPath = "./mobitether-session.har", redact = true): Promise<number> {
+  if (isTauriRuntime()) {
+    return invoke<number>("export_har_file", { outPath, redact });
+  }
+  return PREVIEW_TRAFFIC.length;
+}
+
 // ---------------------------------------------------------------------------
 // Browser-preview fixtures (never used inside the native Tauri runtime).
 // ---------------------------------------------------------------------------

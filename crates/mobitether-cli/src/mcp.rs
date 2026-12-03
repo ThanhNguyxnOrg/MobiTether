@@ -301,7 +301,7 @@ fn tool_definitions() -> Value {
 
 async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
     match name {
-        "doctor" => Ok(serde_json::to_value(run_environment_doctor()).unwrap()),
+        "doctor" => serde_json::to_value(run_environment_doctor()).map_err(|e| e.to_string()),
         "list_devices" => {
             let mut devices = AndroidAdapter::list_devices().await.unwrap_or_default();
             devices.extend(IosAdapter::list_devices().await);
@@ -311,7 +311,7 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
                     devices.extend(remote_devs);
                 }
             }
-            Ok(serde_json::to_value(devices).unwrap())
+            serde_json::to_value(devices).map_err(|e| e.to_string())
         }
         "evaluate_capabilities" => {
             let platform = match args["platform"].as_str() {
@@ -334,7 +334,7 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
                 remote_mac,
                 Some(&doctor),
             );
-            Ok(serde_json::to_value(matrix).unwrap())
+            serde_json::to_value(matrix).map_err(|e| e.to_string())
         }
         "open_deeplink" => {
             let platform = args["platform"].as_str().unwrap_or_default();
@@ -357,7 +357,7 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
             let logs = AndroidAdapter::read_recent_logs(device_id, limit)
                 .await
                 .map_err(|e| e.to_string())?;
-            Ok(serde_json::to_value(logs).unwrap())
+            serde_json::to_value(logs).map_err(|e| e.to_string())
         }
         "take_screenshot" => {
             let platform = args["platform"].as_str().unwrap_or_default();
@@ -373,7 +373,7 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
                     .map_err(|e| e.to_string())?,
                 _ => return Err("platform must be 'android' or 'ios'".to_string()),
             };
-            Ok(serde_json::to_value(cap).unwrap())
+            serde_json::to_value(cap).map_err(|e| e.to_string())
         }
         "export_poc_bundle" => {
             let platform = match args["platform"].as_str() {
@@ -433,7 +433,7 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
             };
             let exported = mobitether_repro::export_repro_bundle(&req, &out_zip)
                 .map_err(|e| e.to_string())?;
-            Ok(serde_json::to_value(exported).unwrap())
+            serde_json::to_value(exported).map_err(|e| e.to_string())
         }
         "apply_chaos_preset" => {
             let preset = match args["preset"].as_str() {
@@ -461,7 +461,7 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
             let limit = args["limit"].as_u64().unwrap_or(100) as usize;
             let events = mobitether_network::read_traffic_events(&events_path, limit)
                 .map_err(|e| e.to_string())?;
-            Ok(serde_json::to_value(events).unwrap())
+            serde_json::to_value(events).map_err(|e| e.to_string())
         }
         "run_oracle_checks" => {
             let events_path = PathBuf::from(
@@ -492,13 +492,13 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
                 mobitether_oracle::OracleAssertion::RealisticPocIntegrity,
             ];
             let report = mobitether_oracle::evaluate_oracle(&input, &assertions);
-            Ok(serde_json::to_value(report).unwrap())
+            serde_json::to_value(report).map_err(|e| e.to_string())
         }
         "audit_accessibility" => {
             let nodes: Vec<mobitether_oracle::UiNode> =
                 serde_json::from_value(args["nodes"].clone()).map_err(|e| e.to_string())?;
             let report = mobitether_oracle::audit_accessibility(&nodes);
-            Ok(serde_json::to_value(report).unwrap())
+            serde_json::to_value(report).map_err(|e| e.to_string())
         }
         "validate_recipe" => {
             let raw = args["recipe_json"].as_str().ok_or("missing recipe_json")?;

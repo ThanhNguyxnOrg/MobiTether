@@ -16,12 +16,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: cargo run -p mobitether-cli -- doctor --json
       - run: cargo run -p mobitether-cli -- recipe templates
 
   mitmproxy-sidecar:
-    name: Python mitmproxy Addon Syntax
+    name: Python mitmproxy Addon Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -46,3 +49,21 @@ jobs:
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - run: pnpm --dir apps/desktop install
       - run: pnpm --dir apps/desktop build
+
+  tauri-backend:
+    name: Tauri 2 Rust Backend Check (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - run: pnpm --dir apps/desktop install
+      - run: pnpm --dir apps/desktop build
+      - run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml

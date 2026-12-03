@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { Download, Lock, Network, RefreshCw, Search, ShieldCheck, Terminal, Turtle, Unplug, Waves } from "lucide-react";
+import { Download, Lock, Network, Play, RefreshCw, Search, ShieldCheck, Terminal, Turtle, Unplug, Waves } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { exportHarFile, startNetworkProxy } from "../api";
 import type { ChaosPreset } from "../types";
 import type { Workbench } from "../state/useWorkbench";
 import { Badge, Button, EmptyState, PageHeader, Panel, Segmented, cn } from "../components/ui";
@@ -19,6 +20,30 @@ export function NetworkView({ wb }: { wb: Workbench }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [filter, setFilter] = useState<TrafficFilter>("all");
   const [q, setQ] = useState("");
+  const [proxyPid, setProxyPid] = useState<number | null>(null);
+  const [busyProxy, setBusyProxy] = useState(false);
+
+  const handleStartProxy = async () => {
+    setBusyProxy(true);
+    try {
+      const pid = await startNetworkProxy(8888);
+      setProxyPid(pid);
+      wb.notify("success", `mitmdump sidecar running on :8888 (pid ${pid}).`);
+    } catch (err) {
+      wb.notify("danger", `Failed to start proxy: ${String(err)}`);
+    } finally {
+      setBusyProxy(false);
+    }
+  };
+
+  const handleExportHar = async () => {
+    try {
+      const count = await exportHarFile("./mobitether-session.har", true);
+      wb.notify("success", `Exported ${count} redacted event(s) → ./mobitether-session.har`);
+    } catch (err) {
+      wb.notify("danger", `HAR export failed: ${String(err)}`);
+    }
+  };
 
   const events = useMemo(
     () =>
@@ -38,7 +63,14 @@ export function NetworkView({ wb }: { wb: Workbench }) {
         description="mitmproxy-powered inspection with one-click chaos presets. TLS-pinned and MTProto connections are reported as not decrypted — never faked."
         actions={
           <>
-            <Button icon={Download} onClick={() => wb.notify("info", "Run `mobitether network export-har --out session.har` to export a redacted HAR 1.2 file.")}>
+            {proxyPid ? (
+              <Badge tone="success" dot>Proxy :8888 · pid {proxyPid}</Badge>
+            ) : (
+              <Button icon={Play} onClick={() => void handleStartProxy()} disabled={busyProxy}>
+                {busyProxy ? "Starting…" : "Start Proxy :8888"}
+              </Button>
+            )}
+            <Button icon={Download} onClick={() => void handleExportHar()}>
               Export HAR
             </Button>
             <Button icon={RefreshCw} variant="primary" onClick={() => void wb.refreshTraffic()} disabled={wb.loadingTraffic}>

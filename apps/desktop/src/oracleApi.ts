@@ -221,3 +221,47 @@ export async function validateRecipeJson(recipeJson: string): Promise<RecipeVali
     warnings,
   };
 }
+
+export interface RecipeRunResult {
+  recipe_name: string;
+  passed: boolean;
+  steps: Array<{ ok: boolean; label: string; detail: string }>;
+  oracle: OracleReport;
+}
+
+export async function runRecipe(
+  recipeJson: string,
+  platform: import("./types").Platform,
+  deviceId: string | null,
+  sessionInput?: OracleSessionInput,
+): Promise<RecipeRunResult> {
+  if (isTauriRuntime()) {
+    return invoke<RecipeRunResult>("run_recipe", { recipeJson, platform, deviceId });
+  }
+  const validation = await validateRecipeJson(recipeJson);
+  if (!validation.valid) {
+    throw new Error(`Recipe invalid: ${validation.errors.join("; ")}`);
+  }
+  const parsed = JSON.parse(recipeJson) as Recipe;
+  const steps = parsed.steps.map((s, i) => ({
+    ok: true,
+    label: `Step ${i + 1}: ${String(s.action ?? "step")}`,
+    detail: `[preview] Executed on ${deviceId ?? platform}`,
+  }));
+  const oracle = await evaluateOracle(
+    sessionInput ?? {
+      realistic_poc: parsed.realistic_poc,
+      network_mock_active: !parsed.realistic_poc,
+      proxy_tampering_active: false,
+      logs: [],
+      traffic: [],
+    },
+    parsed.assertions,
+  );
+  return {
+    recipe_name: parsed.name,
+    passed: oracle.passed,
+    steps,
+    oracle,
+  };
+}

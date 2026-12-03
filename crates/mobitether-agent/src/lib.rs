@@ -48,7 +48,19 @@ pub fn build_router(pairing_token: String) -> Router {
         .route("/v1/devices/{id}/boot", post(boot_device))
         .route("/v1/devices/{id}/shutdown", post(shutdown_device))
         .route("/v1/devices/{id}/deeplink", post(open_deeplink))
+        .route("/v1/devices/{id}/logs", get(read_ios_logs))
         .with_state(state)
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
 }
 
 fn verify_auth(headers: &HeaderMap, expected_token: &str) -> Result<(), StatusCode> {
@@ -57,7 +69,7 @@ fn verify_auth(headers: &HeaderMap, expected_token: &str) -> Result<(), StatusCo
         .and_then(|v| v.to_str().ok())
         .ok_or(StatusCode::UNAUTHORIZED)?;
     let provided = auth.strip_prefix("Bearer ").ok_or(StatusCode::UNAUTHORIZED)?;
-    if provided == expected_token {
+    if constant_time_eq(provided.as_bytes(), expected_token.as_bytes()) {
         Ok(())
     } else {
         Err(StatusCode::UNAUTHORIZED)
@@ -126,6 +138,53 @@ async fn open_deeplink(
         .await
         .map(|msg| Json(ActionResponse { ok: true, message: msg }))
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))
+}
+
+async fn read_ios_logs(
+    State(state): State<AgentState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Vec<mobitether_domain::LogEntry>>, (StatusCode, String)> {
+    verify_auth(&headers, &state.pairing_token)
+        .map_err(|s| (s, "unauthorized".to_string()))?;
+    let output = tokio::process::Command::new("xcrun")
+        .args(["simctl", "spawn", &id, "log", "show", "--last", "30s", "--style", "compact"])
+        .output()
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("xcrun failed: {e}")))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err((StatusCode::BAD_REQUEST, stderr));
+    }
+
+    let raw = String::from_utf8_lossy(&output.stdout);
+    let entries: Vec<mobitether_domain::LogEntry> = raw
+        .lines()
+        .skip(1)
+        .take(200)
+        .map(|line| {
+            let lower = line.to_lowercase();
+            let is_crash = lower.contains("fatal") || lower.contains("exc_bad_access") || lower.contains("sigabrt");
+            let level = if is_crash {
+                mobitether_domain::LogLevel::Fatal
+            } else if lower.contains("error") || lower.contains("fault") {
+                mobitether_domain::LogLevel::Error
+            } else if lower.contains("warn") {
+                mobitether_domain::LogLevel::Warn
+            } else {
+                mobitether_domain::LogLevel::Info
+            };
+            mobitether_domain::LogEntry {
+                timestamp: None,
+                level,
+                tag: "iOSUnifiedLog".to_string(),
+                message: line.to_string(),
+                is_crash,
+            }
+        })
+        .collect();
+    Ok(Json(entries))
 }
 
 #[derive(Debug, Error)]

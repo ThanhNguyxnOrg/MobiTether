@@ -139,6 +139,169 @@ fn validate_recipe(recipe_json: String) -> Result<mobitether_oracle::RecipeValid
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn start_network_proxy(port: u16) -> Result<u32, String> {
+    mobitether_network::spawn_mitmdump(
+        port,
+        &PathBuf::from("sidecars/mitmproxy-addon/addon.py"),
+        &PathBuf::from(".mobitether/network/rules.json"),
+        &PathBuf::from(".mobitether/network/events.jsonl"),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn export_har_file(out_path: String, redact: bool) -> Result<usize, String> {
+    let events = mobitether_network::read_traffic_events(
+        &PathBuf::from(".mobitether/network/events.jsonl"),
+        5000,
+    )
+    .map_err(|e| e.to_string())?;
+    mobitether_network::export_har(&events, &PathBuf::from(out_path), redact)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn run_recipe(
+    recipe_json: String,
+    platform: Platform,
+    device_id: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let (recipe, validation) =
+        mobitether_oracle::parse_and_validate_recipe(&recipe_json).map_err(|e| e.to_string())?;
+    if !validation.valid {
+        return Err(format!("Recipe invalid: {}", validation.errors.join("; ")));
+    }
+
+    let mut step_results = Vec::new();
+    let mut captured_logs: Vec<LogEntry> = Vec::new();
+    let mut captured_traffic: Vec<mobitether_network::TrafficEvent> = Vec::new();
+    let mut mock_active = false;
+
+    for (idx, step) in recipe.steps.iter().enumerate() {
+        let (ok, label, detail) = match step {
+            mobitether_oracle::RecipeStep::ApplyChaosPreset { preset } => {
+                mock_active = *preset != mobitether_network::ChaosPreset::CleanRealistic;
+                let rules = preset.to_rules();
+                let res = mobitether_network::write_rules(
+                    &PathBuf::from(".mobitether/network/rules.json"),
+                    &rules,
+                );
+                match res {
+                    Ok(()) => (true, format!("Step {}: apply_chaos_preset", idx + 1), format!("{:?} ({} rule(s))", preset, rules.len())),
+                    Err(e) => (false, format!("Step {}: apply_chaos_preset", idx + 1), e.to_string()),
+                }
+            }
+            mobitether_oracle::RecipeStep::OpenDeeplink { url } => {
+                if let Some(ref id) = device_id {
+                    let res = match platform {
+                        Platform::Android => AndroidAdapter::open_deeplink(id, url).await.map_err(|e| e.to_string()),
+                        Platform::Ios => IosAdapter::open_deeplink(id, url).await.map_err(|e| e.to_string()),
+                    };
+                    match res {
+                        Ok(out) => (true, format!("Step {}: open_deeplink", idx + 1), format!("{url} ({out})")),
+                        Err(e) => (false, format!("Step {}: open_deeplink", idx + 1), e),
+                    }
+                } else {
+                    (false, format!("Step {}: open_deeplink", idx + 1), "No target device selected".to_string())
+                }
+            }
+            mobitether_oracle::RecipeStep::WaitMs { ms } => {
+                tokio::time::sleep(std::time::Duration::from_millis((*ms).min(10_000))).await;
+                (true, format!("Step {}: wait_ms", idx + 1), format!("Waited {ms} ms"))
+            }
+            mobitether_oracle::RecipeStep::CaptureLogs { limit } => {
+                if let (Platform::Android, Some(ref id)) = (platform, &device_id) {
+                    match AndroidAdapter::read_recent_logs(id, *limit).await {
+                        Ok(entries) => {
+                            let count = entries.len();
+                            captured_logs = entries;
+                            (true, format!("Step {}: capture_logs", idx + 1), format!("Captured {count} log lines"))
+                        }
+                        Err(e) => (false, format!("Step {}: capture_logs", idx + 1), e.to_string()),
+                    }
+                } else {
+                    (true, format!("Step {}: capture_logs", idx + 1), "Skipped (Android logcat target required)".to_string())
+                }
+            }
+            mobitether_oracle::RecipeStep::CaptureTraffic { limit } => {
+                match mobitether_network::read_traffic_events(
+                    &PathBuf::from(".mobitether/network/events.jsonl"),
+                    *limit,
+                ) {
+                    Ok(events) => {
+                        let count = events.len();
+                        captured_traffic = events;
+                        (true, format!("Step {}: capture_traffic", idx + 1), format!("Loaded {count} network event(s)"))
+                    }
+                    Err(e) => (false, format!("Step {}: capture_traffic", idx + 1), e.to_string()),
+                }
+            }
+            mobitether_oracle::RecipeStep::TakeScreenshot { out_path } => {
+                if let Some(ref id) = device_id {
+                    let res = match platform {
+                        Platform::Android => AndroidAdapter::screenshot(id, &PathBuf::from(out_path)).await.map_err(|e| e.to_string()),
+                        Platform::Ios => IosAdapter::screenshot(id, &PathBuf::from(out_path), false).await.map_err(|e| e.to_string()),
+                    };
+                    match res {
+                        Ok(_) => (true, format!("Step {}: take_screenshot", idx + 1), format!("Saved -> {out_path}")),
+                        Err(e) => (false, format!("Step {}: take_screenshot", idx + 1), e),
+                    }
+                } else {
+                    (false, format!("Step {}: take_screenshot", idx + 1), "No target device selected".to_string())
+                }
+            }
+            mobitether_oracle::RecipeStep::ExportPocBundle { title, out_zip } => {
+                let req = mobitether_repro::BundleBuildRequest {
+                    title: title.clone(),
+                    summary: Some(format!("Executed recipe: {}", recipe.name)),
+                    expected: None,
+                    actual_impact: None,
+                    mode: if recipe.realistic_poc {
+                        mobitether_domain::SessionMode::RealisticPoc
+                    } else {
+                        mobitether_domain::SessionMode::Standard
+                    },
+                    network_mock_active: mock_active,
+                    proxy_tampering_active: false,
+                    device_name: device_id.clone().unwrap_or_else(|| "Target Device".to_string()),
+                    platform,
+                    device_kind: DeviceKind::Emulator,
+                    os_version: None,
+                    app_identifier: None,
+                    app_version: None,
+                    steps: vec![format!("Executed recipe `{}`", recipe.name)],
+                    logs: captured_logs.clone(),
+                    artifact_paths: Vec::new(),
+                    redact_secrets: true,
+                };
+                match mobitether_repro::export_repro_bundle(&req, &PathBuf::from(out_zip)) {
+                    Ok(exp) => (true, format!("Step {}: export_poc_bundle", idx + 1), format!("{} ({} bytes)", exp.bundle_path, exp.bytes)),
+                    Err(e) => (false, format!("Step {}: export_poc_bundle", idx + 1), e.to_string()),
+                }
+            }
+        };
+        step_results.push(serde_json::json!({ "ok": ok, "label": label, "detail": detail }));
+    }
+
+    let oracle_input = mobitether_oracle::OracleSessionInput {
+        realistic_poc: recipe.realistic_poc,
+        network_mock_active: mock_active,
+        proxy_tampering_active: false,
+        logs: captured_logs,
+        traffic: captured_traffic,
+    };
+    let oracle = mobitether_oracle::evaluate_oracle(&oracle_input, &recipe.assertions);
+    let all_steps_ok = step_results.iter().all(|s| s["ok"].as_bool().unwrap_or(false));
+
+    Ok(serde_json::json!({
+        "recipe_name": recipe.name,
+        "passed": all_steps_ok && oracle.passed,
+        "steps": step_results,
+        "oracle": oracle,
+    }))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -157,6 +320,9 @@ pub fn run() {
             audit_accessibility,
             list_recipe_templates,
             validate_recipe,
+            start_network_proxy,
+            export_har_file,
+            run_recipe,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MobiTether desktop application");

@@ -4,6 +4,7 @@ use crate::redact::redact_sensitive_text;
 
 /// Renders a security-triage & QA-ready Markdown report (`poc-report.md`)
 /// synchronized to the session's relative timestamps.
+#[allow(clippy::too_many_arguments)]
 pub fn render_poc_markdown_report(
     title: &str,
     summary: Option<&str>,

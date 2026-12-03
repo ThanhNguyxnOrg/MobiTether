@@ -15,7 +15,9 @@ import {
   auditAccessibility,
   evaluateOracle,
   listRecipeTemplates,
+  runRecipe,
   validateRecipeJson,
+  type RecipeRunResult,
 } from "../oracleApi";
 import type { A11yAuditReport, OracleReport, Recipe, RecipeValidation } from "../types";
 import type { Workbench } from "../state/useWorkbench";
@@ -39,6 +41,8 @@ export function OracleView({ wb }: { wb: Workbench }) {
   const [recipeText, setRecipeText] = useState<string>(JSON.stringify(BUILTIN_RECIPES[0], null, 2));
   const [validation, setValidation] = useState<RecipeValidation | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
+  const [runningRecipe, setRunningRecipe] = useState(false);
+  const [runResult, setRunResult] = useState<RecipeRunResult | null>(null);
 
   useEffect(() => {
     void listRecipeTemplates().then((list) => {
@@ -96,12 +100,42 @@ export function OracleView({ wb }: { wb: Workbench }) {
     }
   };
 
+  const handleRunRecipe = async () => {
+    setParseError(null);
+    setRunningRecipe(true);
+    try {
+      const result = await runRecipe(
+        recipeText,
+        wb.selectedDevice?.platform ?? wb.platform,
+        wb.selectedDevice?.id ?? null,
+        {
+          realistic_poc: wb.realisticMode,
+          network_mock_active: !wb.realisticMode,
+          proxy_tampering_active: false,
+          logs: wb.logs,
+          traffic: wb.trafficEvents,
+        },
+      );
+      setRunResult(result);
+      wb.notify(
+        result.passed ? "success" : "warn",
+        `Recipe "${result.recipe_name}" finished: ${result.passed ? "PASS" : "FAIL"}`,
+      );
+    } catch (err) {
+      setParseError(String(err));
+      wb.notify("danger", `Recipe execution failed: ${String(err)}`);
+    } finally {
+      setRunningRecipe(false);
+    }
+  };
+
   const pickTemplate = (name: string) => {
     setSelectedTemplate(name);
     const tpl = templates.find((t) => t.name === name);
     if (tpl) {
       setRecipeText(JSON.stringify(tpl, null, 2));
       setValidation(null);
+      setRunResult(null);
       setParseError(null);
     }
   };
@@ -282,13 +316,18 @@ export function OracleView({ wb }: { wb: Workbench }) {
             subtitle="Portable across Android & iOS (run via CLI or CI)"
             icon={ShieldCheck}
             actions={
-              <Button variant="primary" size="sm" icon={Play} onClick={() => void runValidateRecipe()}>
-                Validate recipe
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button size="sm" icon={ShieldCheck} onClick={() => void runValidateRecipe()}>
+                  Validate
+                </Button>
+                <Button variant="primary" size="sm" icon={Play} onClick={() => void handleRunRecipe()} disabled={runningRecipe}>
+                  {runningRecipe ? "Running…" : "Run recipe"}
+                </Button>
+              </div>
             }
           >
             <textarea
-              className="textarea mono h-[340px] resize-y text-[11.5px] leading-relaxed"
+              className="textarea mono h-[320px] resize-y text-[11.5px] leading-relaxed"
               value={recipeText}
               onChange={(e) => setRecipeText(e.target.value)}
             />
@@ -317,6 +356,31 @@ export function OracleView({ wb }: { wb: Workbench }) {
                     • {w}
                   </p>
                 ))}
+              </div>
+            )}
+            {runResult && (
+              <div className="mt-3 space-y-2 rounded-md border border-line bg-surface-2 p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-semibold text-fg">
+                    Execution · {runResult.recipe_name}
+                  </span>
+                  <Badge tone={runResult.passed ? "success" : "danger"}>
+                    {runResult.passed ? "PASS" : "FAIL"} · Oracle {runResult.oracle.passed_count}/{runResult.oracle.results.length}
+                  </Badge>
+                </div>
+                <div className="divide-y divide-line rounded border border-line bg-bg">
+                  {runResult.steps.map((s, idx) => (
+                    <div key={idx} className="flex items-center gap-2 px-2.5 py-1.5 text-[11.5px]">
+                      {s.ok ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />
+                      ) : (
+                        <XCircle className="h-3.5 w-3.5 shrink-0 text-danger" />
+                      )}
+                      <span className="mono font-medium text-fg">{s.label}</span>
+                      <span className="mono ml-auto truncate text-muted">{s.detail}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </Panel>
