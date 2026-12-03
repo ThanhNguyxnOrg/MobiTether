@@ -1,12 +1,51 @@
-import { Apple, CheckCircle2, CircleDashed, Laptop, Network, RefreshCw, Smartphone, Stethoscope, Usb, XCircle } from "lucide-react";
+import { useState } from "react";
+import { Apple, Check, CheckCircle2, CircleDashed, Copy, Laptop, Network, RefreshCw, Smartphone, Stethoscope, Usb, XCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { DeviceKind, DoctorCheck, Platform } from "../types";
+import type { DeviceKind, DoctorCheck, HostOs, Platform } from "../types";
 import type { Workbench } from "../state/useWorkbench";
 import { Badge, Button, PageHeader, Panel, Segmented, Switch, cn } from "../components/ui";
 import { CAPABILITY_META } from "./WorkbenchView";
 
+function quickInstallCommand(toolId: string, os: HostOs): string | null {
+  const win: Record<string, string> = {
+    adb: "winget install Google.PlatformTools",
+    scrcpy: "winget install Genymobile.scrcpy",
+    "go-ios": "go install github.com/danielpaulus/go-ios@latest",
+    mitmproxy: "pipx install mitmproxy",
+    tailscale: "winget install Tailscale.Tailscale",
+  };
+  const mac: Record<string, string> = {
+    adb: "brew install --cask android-platform-tools",
+    scrcpy: "brew install scrcpy",
+    "go-ios": "brew install go-ios",
+    mitmproxy: "brew install mitmproxy",
+    tailscale: "brew install --cask tailscale",
+  };
+  const linux: Record<string, string> = {
+    adb: "sudo apt-get install -y android-tools-adb",
+    scrcpy: "sudo apt-get install -y scrcpy",
+    "go-ios": "go install github.com/danielpaulus/go-ios@latest",
+    mitmproxy: "pipx install mitmproxy",
+    tailscale: "curl -fsSL https://tailscale.com/install.sh | sh",
+  };
+  const map = os === "windows" ? win : os === "mac_os" ? mac : linux;
+  return map[toolId] ?? null;
+}
+
 export function EnvironmentView({ wb }: { wb: Workbench }) {
   const d = wb.doctor;
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const copyInstall = async (id: string, cmd: string) => {
+    try {
+      await navigator.clipboard.writeText(cmd);
+      setCopiedId(id);
+      wb.notify("success", `Copied: ${cmd}`);
+      window.setTimeout(() => setCopiedId(null), 1600);
+    } catch {
+      wb.notify("info", cmd);
+    }
+  };
   const tiles: Array<{ label: string; ok: boolean | undefined; icon: LucideIcon; body: string }> = [
     { label: "Android", ok: d?.android_ready, icon: Smartphone, body: "adb · scrcpy · emulator" },
     { label: "iOS (USB, no Mac)", ok: d?.ios_usb_ready, icon: Usb, body: "go-ios on Windows/Linux" },
@@ -56,7 +95,9 @@ export function EnvironmentView({ wb }: { wb: Workbench }) {
           {Object.entries(groups).map(([cat, checks]) => (
             <div key={cat}>
               <div className="label border-b border-line bg-surface-2/60 px-3.5 py-1.5 text-[10px]">{cat}</div>
-              {checks.map((c) => (
+              {checks.map((c) => {
+                const installCmd = c.status === "missing" && d ? quickInstallCommand(c.id, d.host_os) : null;
+                return (
                 <div key={c.id} className="flex items-start gap-3 border-b border-line/60 px-3.5 py-2.5 last:border-b-0">
                   <span className="mt-0.5">
                     {c.status === "available" ? (
@@ -71,12 +112,23 @@ export function EnvironmentView({ wb }: { wb: Workbench }) {
                     <p className="text-[12.5px] font-medium text-fg">{c.name}</p>
                     <p className="mono truncate text-[10.5px] text-muted">{c.version ?? c.executable_path ?? c.required_for.join(" · ")}</p>
                     {c.remediation && <p className="mt-1 text-[11.5px] leading-relaxed text-accent">→ {c.remediation}</p>}
+                    {installCmd && (
+                      <button
+                        type="button"
+                        onClick={() => void copyInstall(c.id, installCmd)}
+                        className="mono mt-1.5 inline-flex items-center gap-1.5 rounded border border-line bg-bg px-2 py-0.5 text-[10.5px] text-fg-2 hover:border-accent/60 hover:text-fg"
+                      >
+                        {copiedId === c.id ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3 text-muted" />}
+                        {installCmd}
+                      </button>
+                    )}
                   </div>
                   <Badge tone={c.status === "available" ? "success" : c.status === "missing" ? "warn" : "neutral"}>
                     {c.status.replace("_", " ")}
                   </Badge>
                 </div>
-              ))}
+                );
+              })}
             </div>
           ))}
         </Panel>

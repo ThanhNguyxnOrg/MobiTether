@@ -109,7 +109,16 @@ enum Commands {
         action: RecipeAction,
     },
     /// Start the Model Context Protocol (MCP) server over stdio for AI coding agents
-    Mcp,
+    Mcp {
+        /// Auto-redact tokens, JWTs, cookies, and API keys from MCP outputs (default: true)
+        #[arg(long, default_value_t = true)]
+        privacy_mode: bool,
+    },
+    /// Print ready-to-paste MCP client configuration JSON (Claude Code, Cursor, Codex, Antigravity)
+    McpConfig {
+        #[arg(long, default_value = "cursor")]
+        client: String,
+    },
     /// Start the local REST API server (default 127.0.0.1:9460) for scripts, plugins, and CI
     Serve {
         #[arg(long, default_value = "127.0.0.1:9460")]
@@ -178,6 +187,20 @@ enum NetworkAction {
         rules: PathBuf,
         #[arg(long, default_value = ".mobitether/network/events.jsonl")]
         events: PathBuf,
+    },
+    /// 1-click ADB reverse + global HTTP proxy attach on an Android device
+    AttachAndroid {
+        #[arg(long)]
+        device_id: String,
+        #[arg(long, default_value_t = 8888)]
+        port: u16,
+    },
+    /// Cleanly reset global HTTP proxy (:0) and remove ADB reverse tunnel on an Android device
+    DetachAndroid {
+        #[arg(long)]
+        device_id: String,
+        #[arg(long, default_value_t = 8888)]
+        port: u16,
     },
     /// Export captured JSONL traffic events to a standards-compliant HAR 1.2 file
     ExportHar {
@@ -488,6 +511,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "Started mitmdump Network & Chaos Lab sidecar (pid={pid}) on port {port}"
                 );
             }
+            NetworkAction::AttachAndroid { device_id, port } => {
+                let msg = AndroidAdapter::enable_reverse_proxy(&device_id, port).await?;
+                println!("{msg}");
+            }
+            NetworkAction::DetachAndroid { device_id, port } => {
+                let msg = AndroidAdapter::disable_reverse_proxy(&device_id, port).await?;
+                println!("{msg}");
+            }
             NetworkAction::ExportHar {
                 events,
                 out,
@@ -611,8 +642,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         },
-        Commands::Mcp => {
-            mcp::run_mcp_stdio_server().await?;
+        Commands::Mcp { privacy_mode } => {
+            mcp::run_mcp_stdio_server(privacy_mode).await?;
+        }
+        Commands::McpConfig { client } => {
+            let cfg = serde_json::json!({
+                "client": client,
+                "mcpServers": {
+                    "mobitether": {
+                        "command": "mobitether",
+                        "args": ["mcp", "--privacy-mode"]
+                    }
+                }
+            });
+            println!("{}", serde_json::to_string_pretty(&cfg)?);
         }
         Commands::Serve { bind } => {
             server::run_local_api_server(&bind).await?;

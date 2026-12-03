@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { Download, Lock, Network, Play, RefreshCw, Search, ShieldCheck, Terminal, Turtle, Unplug, Waves } from "lucide-react";
+import { Download, Link2, Lock, Network, Play, RefreshCw, Search, ShieldCheck, Terminal, Turtle, Unplug, Waves } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { exportHarFile, startNetworkProxy } from "../api";
+import { attachAndroidProxy, detachAndroidProxy, exportHarFile, startNetworkProxy } from "../api";
 import type { ChaosPreset } from "../types";
 import type { Workbench } from "../state/useWorkbench";
 import { Badge, Button, EmptyState, PageHeader, Panel, Segmented, cn } from "../components/ui";
@@ -22,6 +22,7 @@ export function NetworkView({ wb }: { wb: Workbench }) {
   const [q, setQ] = useState("");
   const [proxyPid, setProxyPid] = useState<number | null>(null);
   const [busyProxy, setBusyProxy] = useState(false);
+  const [androidAttached, setAndroidAttached] = useState(false);
 
   const handleStartProxy = async () => {
     setBusyProxy(true);
@@ -33,6 +34,27 @@ export function NetworkView({ wb }: { wb: Workbench }) {
       wb.notify("danger", `Failed to start proxy: ${String(err)}`);
     } finally {
       setBusyProxy(false);
+    }
+  };
+
+  const handleToggleAndroidProxy = async () => {
+    const dev = wb.selectedDevice;
+    if (!dev || dev.platform !== "android") {
+      wb.notify("info", "Select an Android device first to attach ADB reverse proxy.");
+      return;
+    }
+    try {
+      if (androidAttached) {
+        const msg = await detachAndroidProxy(dev.id, 8888);
+        setAndroidAttached(false);
+        wb.notify("info", msg);
+      } else {
+        const msg = await attachAndroidProxy(dev.id, 8888);
+        setAndroidAttached(true);
+        wb.notify("success", msg);
+      }
+    } catch (err) {
+      wb.notify("danger", `Android proxy error: ${String(err)}`);
     }
   };
 
@@ -70,6 +92,14 @@ export function NetworkView({ wb }: { wb: Workbench }) {
                 {busyProxy ? "Starting…" : "Start Proxy :8888"}
               </Button>
             )}
+            <Button
+              icon={Link2}
+              variant={androidAttached ? "danger" : "secondary"}
+              onClick={() => void handleToggleAndroidProxy()}
+              disabled={wb.selectedDevice?.platform !== "android"}
+            >
+              {androidAttached ? "Detach ADB Proxy" : "Attach ADB Proxy"}
+            </Button>
             <Button icon={Download} onClick={() => void handleExportHar()}>
               Export HAR
             </Button>

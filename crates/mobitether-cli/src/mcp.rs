@@ -37,7 +37,9 @@ struct JsonRpcError {
 
 /// Runs a standards-compliant Model Context Protocol (MCP) JSON-RPC 2.0 server over stdio.
 /// Compatible with Claude Code, Cursor, Codex, Windsurf, and Antigravity.
-pub async fn run_mcp_stdio_server() -> Result<(), Box<dyn std::error::Error>> {
+/// When `privacy_mode` is true (default), all tool outputs are auto-redacted for tokens/JWTs/secrets
+/// before leaving the local machine to an external LLM provider.
+pub async fn run_mcp_stdio_server(privacy_mode: bool) -> Result<(), Box<dyn std::error::Error>> {
     let stdin = BufReader::new(tokio::io::stdin());
     let mut stdout = tokio::io::stdout();
     let mut lines = stdin.lines();
@@ -78,7 +80,8 @@ pub async fn run_mcp_stdio_server() -> Result<(), Box<dyn std::error::Error>> {
                     "capabilities": { "tools": {} },
                     "serverInfo": {
                         "name": "mobitether",
-                        "version": env!("CARGO_PKG_VERSION")
+                        "version": env!("CARGO_PKG_VERSION"),
+                        "privacyMode": privacy_mode
                     }
                 })),
                 error: None,
@@ -93,17 +96,25 @@ pub async fn run_mcp_stdio_server() -> Result<(), Box<dyn std::error::Error>> {
                 let name = req.params["name"].as_str().unwrap_or_default();
                 let args = &req.params["arguments"];
                 match dispatch_tool(name, args).await {
-                    Ok(payload) => JsonRpcResponse {
-                        jsonrpc: "2.0",
-                        id,
-                        result: Some(json!({
-                            "content": [{
-                                "type": "text",
-                                "text": serde_json::to_string_pretty(&payload).unwrap_or_default()
-                            }]
-                        })),
-                        error: None,
-                    },
+                    Ok(payload) => {
+                        let raw_text = serde_json::to_string_pretty(&payload).unwrap_or_default();
+                        let text = if privacy_mode {
+                            mobitether_repro::redact_sensitive_text(&raw_text)
+                        } else {
+                            raw_text
+                        };
+                        JsonRpcResponse {
+                            jsonrpc: "2.0",
+                            id,
+                            result: Some(json!({
+                                "content": [{
+                                    "type": "text",
+                                    "text": text
+                                }]
+                            })),
+                            error: None,
+                        }
+                    }
                     Err(msg) => JsonRpcResponse {
                         jsonrpc: "2.0",
                         id,

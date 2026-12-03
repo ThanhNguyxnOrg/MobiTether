@@ -259,6 +259,20 @@ export async function exportHarFile(outPath = "./mobitether-session.har", redact
   return PREVIEW_TRAFFIC.length;
 }
 
+export async function attachAndroidProxy(deviceId: string, port = 8888): Promise<string> {
+  if (isTauriRuntime()) {
+    return invoke<string>("attach_android_proxy", { deviceId, port });
+  }
+  return `[preview] Attached Android proxy on ${deviceId} -> 127.0.0.1:${port}`;
+}
+
+export async function detachAndroidProxy(deviceId: string, port = 8888): Promise<string> {
+  if (isTauriRuntime()) {
+    return invoke<string>("detach_android_proxy", { deviceId, port });
+  }
+  return `[preview] Detached Android proxy on ${deviceId} (port ${port})`;
+}
+
 // ---------------------------------------------------------------------------
 // Browser-preview fixtures (never used inside the native Tauri runtime).
 // ---------------------------------------------------------------------------

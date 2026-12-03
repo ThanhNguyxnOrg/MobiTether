@@ -49,6 +49,9 @@ pub fn build_router(pairing_token: String) -> Router {
         .route("/v1/devices/{id}/shutdown", post(shutdown_device))
         .route("/v1/devices/{id}/deeplink", post(open_deeplink))
         .route("/v1/devices/{id}/logs", get(read_ios_logs))
+        .route("/v1/devices/{id}/screenshot.png", get(stream_screenshot_png))
+        .route("/v1/devices/{id}/slim", post(slim_simulator))
+        .route("/v1/devices/{id}/install", post(install_app_path))
         .with_state(state)
 }
 
@@ -185,6 +188,89 @@ async fn read_ios_logs(
         })
         .collect();
     Ok(Json(entries))
+}
+
+#[derive(Deserialize)]
+struct InstallAppRequest {
+    app_path: String,
+}
+
+/// Captures a live PNG frame from an iOS Simulator on the Remote Mac (inspired by baguette & WSM
+/// remote window streaming) so Windows/Linux clients can preview the Simulator inside Device Stage.
+async fn stream_screenshot_png(
+    State(state): State<AgentState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<([(axum::http::header::HeaderName, &'static str); 1], Vec<u8>), (StatusCode, String)> {
+    verify_auth(&headers, &state.pairing_token)
+        .map_err(|s| (s, "unauthorized".to_string()))?;
+    let tmp_path = std::env::temp_dir().join(format!("mt-agent-shot-{}.png", uuid::Uuid::new_v4()));
+    IosAdapter::screenshot(&id, &tmp_path, true)
+        .await
+        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+    let bytes = std::fs::read(&tmp_path)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let _ = std::fs::remove_file(&tmp_path);
+    Ok(([(axum::http::header::CONTENT_TYPE, "image/png")], bytes))
+}
+
+/// Disables heavy non-essential iOS Simulator background daemons (inspired by MobAI-App/simslim)
+/// to reduce RAM/CPU load on user-owned Mac mini / Cloud Mac workers.
+async fn slim_simulator(
+    State(state): State<AgentState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<ActionResponse>, (StatusCode, String)> {
+    verify_auth(&headers, &state.pairing_token)
+        .map_err(|s| (s, "unauthorized".to_string()))?;
+    let daemons = [
+        "com.apple.photoanalysisd",
+        "com.apple.mediaanalysisd",
+        "com.apple.suggestd",
+        "com.apple.parsec-fbf",
+    ];
+    let mut disabled = 0usize;
+    for svc in daemons {
+        let target = format!("system/{svc}");
+        if let Ok(out) = tokio::process::Command::new("xcrun")
+            .args(["simctl", "spawn", &id, "launchctl", "disable", &target])
+            .output()
+            .await
+        {
+            if out.status.success() {
+                disabled += 1;
+            }
+        }
+    }
+    Ok(Json(ActionResponse {
+        ok: true,
+        message: format!("Slimmed simulator {id}: disabled {disabled}/{} background daemons", daemons.len()),
+    }))
+}
+
+async fn install_app_path(
+    State(state): State<AgentState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(payload): Json<InstallAppRequest>,
+) -> Result<Json<ActionResponse>, (StatusCode, String)> {
+    verify_auth(&headers, &state.pairing_token)
+        .map_err(|s| (s, "unauthorized".to_string()))?;
+    let out = tokio::process::Command::new("xcrun")
+        .args(["simctl", "install", &id, &payload.app_path])
+        .output()
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("xcrun failed: {e}")))?;
+    if !out.status.success() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            String::from_utf8_lossy(&out.stderr).trim().to_string(),
+        ));
+    }
+    Ok(Json(ActionResponse {
+        ok: true,
+        message: format!("Installed {} onto simulator {id}", payload.app_path),
+    }))
 }
 
 #[derive(Debug, Error)]

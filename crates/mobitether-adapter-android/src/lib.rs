@@ -191,6 +191,25 @@ impl AndroidAdapter {
         })?;
         Ok(child.id())
     }
+
+    /// 1-click Android proxy attach (inspired by HTTP Toolkit):
+    /// tunnels `tcp:<port>` over ADB reverse and configures global HTTP proxy on the device.
+    pub async fn enable_reverse_proxy(device_id: &str, port: u16) -> Result<String> {
+        let spec = format!("tcp:{port}");
+        run_adb(&["-s", device_id, "reverse", &spec, &spec]).await?;
+        let proxy = format!("127.0.0.1:{port}");
+        run_adb(&["-s", device_id, "shell", "settings", "put", "global", "http_proxy", &proxy]).await?;
+        Ok(format!("Attached Android proxy on {device_id} -> {proxy}"))
+    }
+
+    /// Cleanly resets global HTTP proxy (`:0`) and removes the ADB reverse tunnel so the device
+    /// immediately regains normal network connectivity.
+    pub async fn disable_reverse_proxy(device_id: &str, port: u16) -> Result<String> {
+        let _ = run_adb(&["-s", device_id, "shell", "settings", "put", "global", "http_proxy", ":0"]).await;
+        let spec = format!("tcp:{port}");
+        let _ = run_adb(&["-s", device_id, "reverse", "--remove", &spec]).await;
+        Ok(format!("Detached Android proxy on {device_id} (port {port})"))
+    }
 }
 
 async fn run_adb(args: &[&str]) -> Result<String> {

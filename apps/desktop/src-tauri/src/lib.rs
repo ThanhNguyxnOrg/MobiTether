@@ -302,6 +302,20 @@ async fn run_recipe(
     }))
 }
 
+#[tauri::command]
+async fn attach_android_proxy(device_id: String, port: u16) -> Result<String, String> {
+    AndroidAdapter::enable_reverse_proxy(&device_id, port)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn detach_android_proxy(device_id: String, port: u16) -> Result<String, String> {
+    AndroidAdapter::disable_reverse_proxy(&device_id, port)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -323,6 +337,8 @@ pub fn run() {
             start_network_proxy,
             export_har_file,
             run_recipe,
+            attach_android_proxy,
+            detach_android_proxy,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MobiTether desktop application");
