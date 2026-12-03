@@ -4,9 +4,9 @@ Streams structured HTTP/HTTPS traffic + Honest TLS Pinning failures to JSONL
 and dynamically applies Mock & Chaos Fault Injection rules from MOBITETHER_RULES_FILE.
 """
 
+import asyncio
 import json
 import os
-import time
 from datetime import datetime, timezone
 from mitmproxy import http, tls
 
@@ -51,7 +51,7 @@ class MobiTetherAddon:
         with open(EVENTS_FILE, "a", encoding="utf-8") as f:
             f.write(json.dumps(payload) + "\n")
 
-    def request(self, flow: http.HTTPFlow) -> None:
+    async def request(self, flow: http.HTTPFlow) -> None:
         rule = self._match_rule(flow)
         if not rule:
             return
@@ -59,7 +59,7 @@ class MobiTetherAddon:
 
         delay_ms = int(rule.get("delay_ms") or 0)
         if delay_ms > 0:
-            time.sleep(delay_ms / 1000.0)
+            await asyncio.sleep(delay_ms / 1000.0)
 
         if rule.get("drop_connection"):
             flow.kill()
