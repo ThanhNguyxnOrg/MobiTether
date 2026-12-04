@@ -29,7 +29,7 @@ uuid = { version = "1.12", features = ["v4", "serde"] }
 clap = { version = "4.5", features = ["derive"] }
 axum = "0.8"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
-zip = { version = "2.2", default-features = false, features = ["deflate"] }
+zip = { version = "9.9", default-features = false, features = ["deflate"] }
 mobitether-domain = { path = "crates/mobitether-domain" }
 mobitether-core = { path = "crates/mobitether-core" }
 mobitether-adapter-android = { path = "crates/mobitether-adapter-android" }
