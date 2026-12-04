@@ -23,6 +23,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { version } from "../../package.json";
 import { isPreviewRuntime } from "../api";
 import type { Device } from "../types";
 import { formatElapsed, type View, type Workbench } from "../state/useWorkbench";
@@ -301,7 +302,7 @@ export function StatusBar({ wb }: { wb: Workbench }) {
       <span>{wb.logs.length} logs</span>
       <span>{wb.trafficEvents.length} requests</span>
       {isPreviewRuntime && <span className="rounded bg-violet/15 px-1.5 text-violet">Browser preview · mock data</span>}
-      <span>v0.1.0</span>
+      <span>v{version}</span>
     </footer>
   );
 }
