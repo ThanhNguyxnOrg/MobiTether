@@ -1,5 +1,7 @@
 <p align="center">
-  <img src="assets/branding/mark/mobitether-mark.svg" alt="MobiTether" width="112" height="112" />
+  <a href="assets/demo/mobitether-workbench-preview.mp4">
+    <img src="assets/demo/mobitether-workbench-preview.png" alt="MobiTether Workbench browser preview with simulated device fixtures" width="100%" />
+  </a>
 </p>
 
 <h1 align="center">MobiTether</h1>
@@ -19,7 +21,7 @@
 
 ---
 
-## Workbench Preview
+## Workspace Walkthrough
 
 <p align="center">
   <a href="assets/demo/mobitether-workbench-preview.mp4">
