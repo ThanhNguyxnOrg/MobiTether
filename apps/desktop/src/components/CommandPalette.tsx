@@ -18,6 +18,7 @@ import type { LucideIcon } from "lucide-react";
 import type { Workbench } from "../state/useWorkbench";
 import { NAV } from "./Shell";
 import { Kbd, cn } from "./ui";
+import { isPreviewRuntime } from "../api";
 
 interface PaletteCommand {
   id: string;
@@ -38,9 +39,11 @@ export function CommandPalette({ wb, open, onClose }: { wb: Workbench; open: boo
 
   useEffect(() => {
     if (open) {
+      const previousFocus = document.activeElement as HTMLElement | null;
       setQuery("");
       setIndex(0);
-      window.setTimeout(() => inputRef.current?.focus(), 10);
+      const timer = window.setTimeout(() => inputRef.current?.focus(), 10);
+      return () => { window.clearTimeout(timer); previousFocus?.focus(); };
     }
   }, [open]);
 
@@ -133,7 +136,7 @@ export function CommandPalette({ wb, open, onClose }: { wb: Workbench; open: boo
       {
         id: "export",
         group: "PoC",
-        label: "Export PoC bundle (.zip)",
+        label: isPreviewRuntime ? "Preview PoC report" : "Export PoC bundle (.zip)",
         icon: FileArchive,
         run: () => void wb.exportBundle(),
       },
@@ -170,13 +173,26 @@ export function CommandPalette({ wb, open, onClose }: { wb: Workbench; open: boo
   return (
     <div className="fixed inset-0 z-[70] flex animate-fade-in items-start justify-center bg-black/55 pt-[12vh] backdrop-blur-[2px]" onMouseDown={onClose}>
       <div
-        className="w-[600px] max-w-[92vw] animate-pop-in overflow-hidden rounded-xl border border-line-strong bg-surface-2 shadow-2xl shadow-black/70"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        className="w-[600px] max-w-[92vw] animate-pop-in overflow-hidden rounded-xl border border-line-strong bg-surface shadow-2xl shadow-black/15"
         onMouseDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onClose();
+          if (e.key !== "Tab") return;
+          const controls = e.currentTarget.querySelectorAll<HTMLElement>('input, button:not(:disabled)');
+          const first = controls[0];
+          const last = controls[controls.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+        }}
       >
         <div className="flex items-center gap-2.5 border-b border-line px-4">
           <Search className="h-4 w-4 text-muted" />
           <input
             ref={inputRef}
+            aria-label="Search commands or enter a deep link"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {

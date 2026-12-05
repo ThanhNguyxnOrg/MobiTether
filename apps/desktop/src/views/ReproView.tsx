@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Check, Circle, FileArchive, FileText, GripVertical,
 import type { Workbench } from "../state/useWorkbench";
 import { formatBytes } from "../state/useWorkbench";
 import { Badge, Button, Field, PageHeader, Panel, Switch, cn } from "../components/ui";
+import { isPreviewRuntime } from "../api";
 
 function buildLocalPreview(wb: Workbench): string {
   const d = wb.selectedDevice;
@@ -26,7 +27,7 @@ function buildLocalPreview(wb: Workbench): string {
     `- Video: ${wb.mirror?.recordPath ?? "_none_"}`,
     `- Logs: ${wb.logs.length} lines (${wb.stats.crashes} crash)`,
     `- Timeline: ${wb.timeline.length} events`,
-    `- Secrets redacted: ${wb.pocRedact ? "yes" : "no"}`,
+    `- Redaction on native export: ${wb.pocRedact ? "enabled" : "disabled"} (draft text is not redacted)`,
   ].join("\n");
 }
 
@@ -97,15 +98,15 @@ export function ReproView({ wb }: { wb: Workbench }) {
         description="Turn a captured session into a reviewer-ready bundle: uncut video, steps, logs, timeline and redacted evidence in a single portable .zip."
         actions={
           <Button variant="primary" icon={FileArchive} onClick={() => void wb.exportBundle()} disabled={wb.exporting}>
-            {wb.exporting ? "Exporting…" : "Export bundle"}
+            {wb.exporting ? "Exporting…" : isPreviewRuntime ? "Preview report" : "Export bundle"}
           </Button>
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_400px]">
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-4">
           {/* mode */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <ModeCard
               active={wb.realisticMode}
               onClick={() => void wb.applyPreset("clean_realistic")}
@@ -125,12 +126,12 @@ export function ReproView({ wb }: { wb: Workbench }) {
           </div>
 
           <Panel title="Report" icon={FileText}>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_200px_120px]">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <Field label="Title">
-                <input className="input" value={wb.pocTitle} onChange={(e) => wb.setPocTitle(e.target.value)} />
+                <input className="input" placeholder="Give this reproduction a clear name" value={wb.pocTitle} onChange={(e) => wb.setPocTitle(e.target.value)} />
               </Field>
               <Field label="App identifier">
-                <input className="input mono text-[12px]" value={wb.pocAppId} onChange={(e) => wb.setPocAppId(e.target.value)} />
+                <input className="input mono text-[12px]" placeholder="com.example.app" value={wb.pocAppId} onChange={(e) => wb.setPocAppId(e.target.value)} />
               </Field>
               <Field label="Version">
                 <input className="input mono text-[12px]" value={wb.pocAppVersion} onChange={(e) => wb.setPocAppVersion(e.target.value)} />
@@ -158,19 +159,20 @@ export function ReproView({ wb }: { wb: Workbench }) {
           >
             <ol className="space-y-1">
               {wb.pocSteps.map((s, i) => (
-                <li key={i} className="group flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-surface-2">
+                <li key={i} className="group flex flex-wrap items-center gap-2 rounded-md px-1.5 py-1 hover:bg-surface-2">
                   <span className="mono flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-3 text-[11px] font-semibold text-fg-2">
                     {i + 1}
                   </span>
                   <input
-                    className="h-7 flex-1 bg-transparent text-[12.5px] text-fg outline-none placeholder:text-faint"
+                    className="h-8 min-w-0 flex-1 bg-transparent text-[12.5px] text-fg placeholder:text-faint"
+                    aria-label={`Step ${i + 1}`}
                     value={s}
                     placeholder="Describe the action…"
                     onChange={(e) => updateStep(i, e.target.value)}
                   />
-                  <span className="flex opacity-0 transition-opacity group-hover:opacity-100">
-                    <Button size="icon" variant="ghost" icon={ArrowUp} onClick={() => moveStep(i, -1)} aria-label="Move up" />
-                    <Button size="icon" variant="ghost" icon={ArrowDown} onClick={() => moveStep(i, 1)} aria-label="Move down" />
+                  <span className="flex">
+                    <Button size="icon" variant="ghost" icon={ArrowUp} disabled={i === 0} onClick={() => moveStep(i, -1)} aria-label="Move up" />
+                    <Button size="icon" variant="ghost" icon={ArrowDown} disabled={i === wb.pocSteps.length - 1} onClick={() => moveStep(i, 1)} aria-label="Move down" />
                     <Button size="icon" variant="ghost" icon={Trash2} onClick={() => removeStep(i)} aria-label="Remove" />
                   </span>
                 </li>
@@ -197,7 +199,8 @@ export function ReproView({ wb }: { wb: Workbench }) {
                 />
               </div>
             </div>
-            {wb.lastExport && (
+            {isPreviewRuntime && <p className="mt-3 text-[12px] text-muted">Browser preview only. No ZIP is written; export redacted evidence from the desktop app.</p>}
+            {wb.lastExport && !isPreviewRuntime && (
               <div className="mt-3 flex items-center gap-2 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-[12px] text-success">
                 <Check className="h-4 w-4" />
                 <span className="mono flex-1 truncate">{wb.lastExport.path}</span>
@@ -208,7 +211,7 @@ export function ReproView({ wb }: { wb: Workbench }) {
         </div>
 
         {/* right rail */}
-        <div className="space-y-4 lg:sticky lg:top-0 lg:self-start">
+        <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
           <Panel
             title="Triage readiness"
             subtitle="Mapped to what security reviewers ask for"
@@ -251,7 +254,7 @@ export function ReproView({ wb }: { wb: Workbench }) {
           <Panel
             title="poc-report.md"
             icon={FileText}
-            actions={wb.pocPreview ? <Badge tone="success">exported</Badge> : <Badge>live draft</Badge>}
+            actions={wb.pocPreview ? <Badge tone="success">exported</Badge> : <Badge>{isPreviewRuntime ? "preview only" : "live draft"}</Badge>}
             bodyClassName="p-0"
           >
             <pre className="mono max-h-[360px] overflow-auto whitespace-pre-wrap px-3.5 py-3 text-[11.5px] leading-relaxed text-fg-2">

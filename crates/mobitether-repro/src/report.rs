@@ -2,6 +2,32 @@ use mobitether_domain::{LogEntry, ReproBundleManifest, SessionMode, TimelineEven
 
 use crate::redact::redact_sensitive_text;
 
+// Report form fields are plain prose. Scrub each complete field so formatting cannot
+// separate a credential marker from its value, then escape any remaining code delimiters.
+fn redact_report_text(input: &str) -> String {
+    redact_sensitive_text(input).replace('`', "\\`")
+}
+
+fn timeline_cell(input: &str) -> String {
+    let mut out = String::new();
+    for ch in input.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            // These must remain literal even when the author used code spans, links,
+            // emphasis, strike-through or math syntax in the plain-text step field.
+            '\\' | '|' | '`' | '*' | '_' | '~' | '[' | ']' | '!' | '$' => {
+                out.push_str(&format!("&#{};", ch as u32));
+            }
+            '\r' => {}
+            '\n' => out.push_str("<br>"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
 /// Renders a security-triage & QA-ready Markdown report (`poc-report.md`)
 /// synchronized to the session's relative timestamps.
 #[allow(clippy::too_many_arguments)]
@@ -16,11 +42,25 @@ pub fn render_poc_markdown_report(
     redact_secrets: bool,
 ) -> String {
     let mut md = String::new();
+    let safe = |text: &str| {
+        if redact_secrets {
+            redact_sensitive_text(text)
+        } else {
+            text.to_string()
+        }
+    };
+    let safe_md = |text: &str| {
+        if redact_secrets {
+            redact_report_text(text)
+        } else {
+            text.to_string()
+        }
+    };
 
-    md.push_str(&format!("# {}\n\n", title));
+    md.push_str(&format!("# {}\n\n", safe_md(title)));
 
     if let Some(sum) = summary {
-        md.push_str(sum.trim());
+        md.push_str(&safe_md(sum.trim()));
         md.push_str("\n\n");
     }
 
@@ -33,11 +73,19 @@ pub fn render_poc_markdown_report(
     md.push_str(&format!("- **Session Mode**: `{}`\n", mode_label));
     md.push_str(&format!(
         "- **Network Mocking**: `{}`\n",
-        if manifest.network_mock_active { "ON" } else { "OFF" }
+        if manifest.network_mock_active {
+            "ON"
+        } else {
+            "OFF"
+        }
     ));
     md.push_str(&format!(
         "- **Proxy Tampering**: `{}`\n",
-        if manifest.proxy_tampering_active { "ON" } else { "OFF" }
+        if manifest.proxy_tampering_active {
+            "ON"
+        } else {
+            "OFF"
+        }
     ));
     md.push_str(&format!(
         "- **Captured At (UTC)**: `{}`\n\n",
@@ -47,26 +95,40 @@ pub fn render_poc_markdown_report(
     // Environment Metadata
     md.push_str("## 2. Affected Environment\n\n");
     md.push_str("| Field | Value |\n| :--- | :--- |\n");
-    md.push_str(&format!("| **Platform** | `{:?}` ({:?}) |\n", manifest.platform, manifest.device_kind));
-    md.push_str(&format!("| **Device** | `{}` |\n", manifest.device_name));
+    md.push_str(&format!(
+        "| **Platform** | `{:?}` ({:?}) |\n",
+        manifest.platform, manifest.device_kind
+    ));
+    md.push_str(&format!(
+        "| **Device** | `{}` |\n",
+        safe(&manifest.device_name)
+    ));
     md.push_str(&format!(
         "| **OS Version** | `{}` |\n",
-        manifest.os_version.as_deref().unwrap_or("Unknown")
+        safe(manifest.os_version.as_deref().unwrap_or("Unknown"))
     ));
     md.push_str(&format!(
         "| **App Identifier** | `{}` |\n",
-        manifest.app_identifier.as_deref().unwrap_or("Not specified")
+        safe(
+            manifest
+                .app_identifier
+                .as_deref()
+                .unwrap_or("Not specified")
+        )
     ));
     md.push_str(&format!(
         "| **App Version** | `{}` |\n",
-        manifest.app_version.as_deref().unwrap_or("Not specified")
+        safe(manifest.app_version.as_deref().unwrap_or("Not specified"))
     ));
-    md.push_str(&format!("| **Host OS** | `{}` |\n\n", manifest.host_os.label()));
+    md.push_str(&format!(
+        "| **Host OS** | `{}` |\n\n",
+        manifest.host_os.label()
+    ));
 
     if let Some((expected, actual)) = expected_vs_actual {
         md.push_str("## 3. Expected vs. Observed Impact\n\n");
-        md.push_str(&format!("- **Expected**: {}\n", expected));
-        md.push_str(&format!("- **Observed Impact**: {}\n\n", actual));
+        md.push_str(&format!("- **Expected**: {}\n", safe_md(expected)));
+        md.push_str(&format!("- **Observed Impact**: {}\n\n", safe_md(actual)));
     }
 
     // Synchronized Timeline
@@ -75,7 +137,9 @@ pub fn render_poc_markdown_report(
         md.push_str("_No timeline events recorded._\n\n");
     } else {
         let base_ts = manifest.created_at;
-        md.push_str("| Video Offset | Kind | Severity | Event |\n| :---: | :---: | :---: | :--- |\n");
+        md.push_str(
+            "| Video Offset | Kind | Severity | Event |\n| :---: | :---: | :---: | :--- |\n",
+        );
         for ev in events {
             let delta = (ev.timestamp - base_ts).num_milliseconds().max(0);
             let mins = delta / 60_000;
@@ -86,6 +150,7 @@ pub fn render_poc_markdown_report(
             } else {
                 ev.summary.clone()
             };
+            let text = timeline_cell(&text);
             md.push_str(&format!(
                 "| `{mins:02}:{secs:02}.{ms:03}` | `{:?}` | `{:?}` | {} |\n",
                 ev.kind, ev.severity, text
@@ -122,8 +187,31 @@ pub fn render_poc_markdown_report(
         md.push_str("- `crash.txt` — Extracted crash / fatal highlights\n");
     }
     for art in artifacts {
-        md.push_str(&format!("- `artifacts/{art}`\n"));
+        md.push_str(&format!("- `artifacts/{}`\n", safe(art)));
     }
 
     md
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn report_formatting_cannot_split_credentials_from_markers() {
+        assert_eq!(
+            redact_report_text("Observed `password=value`"),
+            "Observed \\`password=[REDACTED]"
+        );
+        assert_eq!(
+            redact_report_text("Observed password=alpha`tail"),
+            "Observed password=[REDACTED]"
+        );
+        for text in [
+            "Cookie: `private_cookie`",
+            "Authorization: Bearer `private_bearer`",
+        ] {
+            assert!(!redact_report_text(text).contains("private_"));
+        }
+    }
 }

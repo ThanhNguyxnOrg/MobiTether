@@ -168,6 +168,16 @@ class TestMitmproxyAddon(unittest.TestCase):
         addon = self.mod.MobiTetherAddon()
         self.assertIsNone(addon._match_rule(DummyFlow("https://api.example.com/health", "GET")))
 
+    def test_partial_rules_write_does_not_crash_and_recovers(self):
+        self._write_rules([{"url_pattern": "*", "mock_status": 503}])
+        addon = self.mod.MobiTetherAddon()
+        flow = DummyFlow("https://api.example.com/health")
+        self.assertIsNotNone(addon._match_rule(flow))
+        self.rules_file.write_text('[{"url_pattern":', encoding="utf-8")
+        self.assertIsNone(addon._match_rule(flow))
+        self._write_rules([{"url_pattern": "*", "mock_status": 500}])
+        self.assertEqual(addon._match_rule(flow)["mock_status"], 500)
+
     def test_honest_tls_pinning_event_emitted(self):
         addon = self.mod.MobiTetherAddon()
 

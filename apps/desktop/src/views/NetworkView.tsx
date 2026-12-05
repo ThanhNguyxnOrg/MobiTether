@@ -165,7 +165,7 @@ export function NetworkView({ wb }: { wb: Workbench }) {
         </div>
       )}
 
-      <div className="mt-4 flex min-h-0 flex-1 gap-4">
+      <div className="network-results mt-4 flex min-h-0 flex-1 gap-4">
         <Panel
           className="min-w-0 flex-1"
           bodyClassName="min-h-0 overflow-auto"
@@ -179,7 +179,7 @@ export function NetworkView({ wb }: { wb: Workbench }) {
             <>
               <div className="relative">
                 <Search className="absolute left-2 top-1.5 h-3.5 w-3.5 text-faint" />
-                <input className="input h-6 w-52 pl-7 text-[11.5px]" placeholder="Filter URL" value={q} onChange={(e) => setQ(e.target.value)} />
+                <input aria-label="Filter traffic by URL" className="input h-6 w-40 pl-7 text-[11.5px]" placeholder="Filter URL" value={q} onChange={(e) => { setQ(e.target.value); setSelected(null); }} />
               </div>
               <Segmented<TrafficFilter>
                 size="sm"
@@ -213,7 +213,7 @@ export function NetworkView({ wb }: { wb: Workbench }) {
           )}
         </Panel>
 
-        <Panel className="hidden w-[340px] shrink-0 lg:flex" title="Request detail" bodyClassName="overflow-auto p-3.5">
+        <Panel className="network-detail w-[280px] shrink-0" title="Request detail" bodyClassName="overflow-auto p-3.5">
           {!ev ? (
             <EmptyState icon={Network} title="Select a request" body="Inspect timing, status and honest TLS notes." />
           ) : (
