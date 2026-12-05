@@ -118,7 +118,10 @@ export function useWorkbench() {
   const realisticMode = activePreset === "clean_realistic";
   const selectedDevice = devices.find((d) => d.id === selectedDeviceId) ?? devices[0] ?? null;
 
-  useEffect(() => setPocPreview(null), [pocTitle, pocAppId, pocAppVersion, pocExpected, pocImpact, pocSteps, pocRedact, realisticMode, selectedDevice, logs]);
+  useEffect(() => {
+    setPocPreview(null);
+    setLastExport(null);
+  }, [pocTitle, pocAppId, pocAppVersion, pocExpected, pocImpact, pocSteps, pocOutZip, pocRedact, realisticMode, selectedDevice, logs]);
 
   const notify = useCallback((tone: Toast["tone"], message: string) => {
     const id = seq++;
@@ -271,6 +274,11 @@ export function useWorkbench() {
   }, [remoteUrl, remoteToken, record, notify, refreshDevices]);
 
   const exportBundle = useCallback(async () => {
+    if (isPreviewRuntime) {
+      record({ kind: "action", title: "PoC draft previewed", detail: "Browser preview only · no ZIP written", tone: "info" });
+      notify("info", "Live draft preview only. Use the desktop app to export a ZIP with redacted evidence.");
+      return;
+    }
     setExporting(true);
     try {
       const steps = pocSteps.map((s) => s.trim()).filter(Boolean);
@@ -299,7 +307,7 @@ export function useWorkbench() {
       setPocPreview(res.markdown_preview);
       setLastExport({ path: res.bundle_path, bytes: res.bytes });
       record({ kind: "export", title: "PoC bundle exported", detail: res.bundle_path, tone: "violet" });
-      notify("success", isPreviewRuntime ? "Preview generated. No ZIP file is written in browser preview." : `Exported ${formatBytes(res.bytes)} → ${res.bundle_path}`);
+      notify("success", `Exported ${formatBytes(res.bytes)} → ${res.bundle_path}`);
     } catch (err) {
       notify("danger", `Export failed: ${String(err)}`);
     } finally {

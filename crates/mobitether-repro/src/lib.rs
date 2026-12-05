@@ -386,6 +386,7 @@ mod tests {
             }
         }
 
+        drop(archive);
         for (expected, actual) in [(Some("Expected only"), None), (None, Some("Observed only"))] {
             let mut partial = req.clone();
             partial.expected = expected.map(str::to_string);

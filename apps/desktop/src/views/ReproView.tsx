@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Check, Circle, FileArchive, FileText, GripVertical,
 import type { Workbench } from "../state/useWorkbench";
 import { formatBytes } from "../state/useWorkbench";
 import { Badge, Button, Field, PageHeader, Panel, Switch, cn } from "../components/ui";
+import { isPreviewRuntime } from "../api";
 
 function buildLocalPreview(wb: Workbench): string {
   const d = wb.selectedDevice;
@@ -26,7 +27,7 @@ function buildLocalPreview(wb: Workbench): string {
     `- Video: ${wb.mirror?.recordPath ?? "_none_"}`,
     `- Logs: ${wb.logs.length} lines (${wb.stats.crashes} crash)`,
     `- Timeline: ${wb.timeline.length} events`,
-    `- Secrets redacted: ${wb.pocRedact ? "yes" : "no"}`,
+    `- Redaction on native export: ${wb.pocRedact ? "enabled" : "disabled"} (draft text is not redacted)`,
   ].join("\n");
 }
 
@@ -97,7 +98,7 @@ export function ReproView({ wb }: { wb: Workbench }) {
         description="Turn a captured session into a reviewer-ready bundle: uncut video, steps, logs, timeline and redacted evidence in a single portable .zip."
         actions={
           <Button variant="primary" icon={FileArchive} onClick={() => void wb.exportBundle()} disabled={wb.exporting}>
-            {wb.exporting ? "Exporting…" : "Export bundle"}
+            {wb.exporting ? "Exporting…" : isPreviewRuntime ? "Preview report" : "Export bundle"}
           </Button>
         }
       />
@@ -198,7 +199,8 @@ export function ReproView({ wb }: { wb: Workbench }) {
                 />
               </div>
             </div>
-            {wb.lastExport && (
+            {isPreviewRuntime && <p className="mt-3 text-[12px] text-muted">Browser preview only. No ZIP is written; export redacted evidence from the desktop app.</p>}
+            {wb.lastExport && !isPreviewRuntime && (
               <div className="mt-3 flex items-center gap-2 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-[12px] text-success">
                 <Check className="h-4 w-4" />
                 <span className="mono flex-1 truncate">{wb.lastExport.path}</span>
@@ -252,7 +254,7 @@ export function ReproView({ wb }: { wb: Workbench }) {
           <Panel
             title="poc-report.md"
             icon={FileText}
-            actions={wb.pocPreview ? <Badge tone="success">exported</Badge> : <Badge>live draft</Badge>}
+            actions={wb.pocPreview ? <Badge tone="success">exported</Badge> : <Badge>{isPreviewRuntime ? "preview only" : "live draft"}</Badge>}
             bodyClassName="p-0"
           >
             <pre className="mono max-h-[360px] overflow-auto whitespace-pre-wrap px-3.5 py-3 text-[11.5px] leading-relaxed text-fg-2">
