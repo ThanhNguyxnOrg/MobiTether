@@ -140,7 +140,11 @@ fn redact_kv_key(s: &str, key: &str) -> String {
             end += 1;
         }
         out.push_str(&s[copied..start]);
-        out.push_str("[REDACTED]");
+        out.push_str(if json_value && quote.is_none() {
+            "\"[REDACTED]\""
+        } else {
+            "[REDACTED]"
+        });
         copied = end;
         search = end;
     }
@@ -163,7 +167,9 @@ mod tests {
             "Observed `password=[REDACTED]`"
         );
         let safe = redact_sensitive_text(r#"{"password":123,"token":456}"#);
-        assert_eq!(safe, r#"{"password":[REDACTED],"token":[REDACTED]}"#);
+        let parsed: serde_json::Value = serde_json::from_str(&safe).unwrap();
+        assert_eq!(parsed["password"], "[REDACTED]");
+        assert_eq!(parsed["token"], "[REDACTED]");
     }
 
     #[test]
