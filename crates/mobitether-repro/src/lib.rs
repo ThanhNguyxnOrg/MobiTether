@@ -389,7 +389,10 @@ mod tests {
                 "super_secret_val",
                 "secret_token_123",
             ] {
-                assert!(!text.contains(secret), "{name} leaked {secret}");
+                assert!(
+                    !text.contains(secret),
+                    "{name} contains a credential fixture"
+                );
             }
             if name.ends_with("jsonl") {
                 for line in text.lines() {

@@ -300,7 +300,10 @@ mod tests {
             "token=a",
             "token=b",
         ] {
-            assert!(!safe.contains(secret), "leaked {secret}: {safe}");
+            assert!(
+                !safe.contains(secret),
+                "redacted output contains a credential fixture"
+            );
         }
         assert!(safe.contains(r#""not_password":"keep""#));
         assert!(safe.contains("password='[REDACTED]'"));
