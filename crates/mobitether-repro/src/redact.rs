@@ -93,18 +93,18 @@ fn redact_json_tokens(input: &str) -> Option<String> {
 }
 
 fn redact_line(line: &str) -> String {
-    let lower = line.to_ascii_lowercase();
+    let mut current = line.to_string();
 
     // Redact Cookie / Set-Cookie header lines completely after the header name.
     for header in ["cookie:", "set-cookie:", "x-api-key:"] {
-        if let Some(pos) = lower.find(header) {
+        if let Some(pos) = current.to_ascii_lowercase().find(header) {
             let cut = pos + header.len();
-            return format!("{} [REDACTED]", &line[..cut]);
+            current = format!("{} [REDACTED]", &current[..cut]);
         }
     }
 
     // Redact `Bearer <token>` sequences.
-    let mut current = redact_bearer(line);
+    current = redact_bearer(&current);
 
     // Redact JWT tokens (`eyJ...eyJ...`).
     current = redact_jwts(&current);
@@ -224,6 +224,13 @@ fn redact_kv_key(s: &str, key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn masks_credentials_before_inline_cookie_headers() {
+        let safe = redact_sensitive_text("Authorization: Bearer private_bearer; token=private_token; X-API-Key: private_key; Cookie: private_cookie");
+        assert!(!safe.contains("private_"));
+        assert!(safe.starts_with("Authorization: Bearer [REDACTED]"));
+    }
 
     #[test]
     fn preserves_duplicate_members_and_exact_numbers_while_scrubbing_json_keys() {
