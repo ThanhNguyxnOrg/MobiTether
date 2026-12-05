@@ -1,6 +1,24 @@
+const CREDENTIAL_KEYS: &[&str] = &[
+    "token",
+    "access_token",
+    "refresh_token",
+    "password",
+    "secret",
+    "client_secret",
+    "api_key",
+];
+
 /// Scrubs common sensitive credentials (Bearer tokens, JWTs, Cookie headers, key=value secrets)
 /// so PoC / Bug Reproduction Bundles can be shared safely with triage teams or issue trackers.
 pub fn redact_sensitive_text(input: &str) -> String {
+    // Decode structured messages first: replacing bytes inside an encoded JSON string can
+    // otherwise consume half an escape or a closing brace (especially for header values).
+    if let Ok(mut value @ (serde_json::Value::Object(_) | serde_json::Value::Array(_))) =
+        serde_json::from_str(input)
+    {
+        scrub_json(&mut value);
+        return value.to_string();
+    }
     let mut out = String::with_capacity(input.len());
 
     for (idx, line) in input.lines().enumerate() {
@@ -13,6 +31,27 @@ pub fn redact_sensitive_text(input: &str) -> String {
         out.push('\n');
     }
     out
+}
+
+fn scrub_json(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(fields) => {
+            for (key, value) in fields {
+                if CREDENTIAL_KEYS
+                    .iter()
+                    .chain(["authorization", "cookie", "set-cookie", "x-api-key"].iter())
+                    .any(|sensitive| key.eq_ignore_ascii_case(sensitive))
+                {
+                    *value = serde_json::Value::String("[REDACTED]".to_string());
+                } else {
+                    scrub_json(value);
+                }
+            }
+        }
+        serde_json::Value::Array(items) => items.iter_mut().for_each(scrub_json),
+        serde_json::Value::String(text) => *text = redact_sensitive_text(text),
+        _ => {}
+    }
 }
 
 fn redact_line(line: &str) -> String {
@@ -33,15 +72,7 @@ fn redact_line(line: &str) -> String {
     current = redact_jwts(&current);
 
     // Redact common key=value or "key": "value" patterns.
-    for key in [
-        "token",
-        "access_token",
-        "refresh_token",
-        "password",
-        "secret",
-        "client_secret",
-        "api_key",
-    ] {
+    for key in CREDENTIAL_KEYS {
         current = redact_kv_key(&current, key);
     }
 
@@ -123,13 +154,13 @@ fn redact_kv_key(s: &str, key: &str) -> String {
         }
         let mut end = start;
         while end < bytes.len() {
+            if bytes[end] == b'\\' && end + 1 < bytes.len() {
+                end += 2;
+                continue;
+            }
             if let Some(q) = quote {
                 if bytes[end] == q {
                     break;
-                }
-                if bytes[end] == b'\\' && end + 1 < bytes.len() {
-                    end += 2;
-                    continue;
                 }
             } else if bytes[end].is_ascii_whitespace()
                 || b"&\"',;".contains(&bytes[end])
@@ -155,6 +186,23 @@ fn redact_kv_key(s: &str, key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preserves_embedded_json_escapes_and_header_structure() {
+        let safe = redact_sensitive_text(
+            r#"{"message":"password=secret\" rest", "cookie":"private", "other":"Cookie: hidden; theme=dark"}"#,
+        );
+        let parsed: serde_json::Value = serde_json::from_str(&safe).unwrap();
+        assert_eq!(parsed["message"], "password=[REDACTED]\" rest");
+        assert_eq!(parsed["cookie"], "[REDACTED]");
+        assert_eq!(parsed["other"], "Cookie: [REDACTED]");
+        assert!(!safe.contains("secret"));
+        assert!(!safe.contains("private"));
+        let prefixed = redact_sensitive_text(r#"payload={"message":"password=secret\" rest"}"#);
+        serde_json::from_str::<serde_json::Value>(prefixed.strip_prefix("payload=").unwrap())
+            .unwrap();
+        assert!(!prefixed.contains("secret"));
+    }
 
     #[test]
     fn redacts_full_unquoted_passwords_and_preserves_json_delimiters() {
