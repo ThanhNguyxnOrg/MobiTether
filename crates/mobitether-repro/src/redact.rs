@@ -39,6 +39,7 @@ fn redact_line(line: &str) -> String {
         "refresh_token",
         "password",
         "secret",
+        "client_secret",
         "api_key",
     ] {
         current = redact_kv_key(&current, key);
@@ -146,6 +147,16 @@ fn redact_kv_key(s: &str, key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn redacts_oauth_client_secrets_in_queries_and_json() {
+        let safe = redact_sensitive_text(
+            r#"?client_secret=oauth_query&client_id=public {"client_secret":"oauth_json"}"#,
+        );
+        assert!(!safe.contains("oauth_query"));
+        assert!(!safe.contains("oauth_json"));
+        assert!(safe.contains("client_id=public"));
+    }
 
     #[test]
     fn redacts_all_credentials_and_quoted_values_without_matching_key_suffixes() {
