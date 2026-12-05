@@ -18,10 +18,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
-      - run: cargo run -p mobitether-cli -- doctor --json
-      - run: cargo run -p mobitether-cli -- recipe templates
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: cargo run --locked -p mobitether-cli -- doctor --json
+      - run: cargo run --locked -p mobitether-cli -- recipe templates
 
   mitmproxy-sidecar:
     name: Python mitmproxy Addon Tests
@@ -66,4 +66,4 @@ jobs:
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - run: pnpm --dir apps/desktop install
       - run: pnpm --dir apps/desktop build
-      - run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - run: cargo check --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
