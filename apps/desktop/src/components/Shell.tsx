@@ -134,7 +134,7 @@ function DeviceSwitcher({ wb }: { wb: Workbench }) {
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[12.5px] font-medium leading-tight text-fg">{d.name}</span>
             </span>
-            <span className="mono text-[10.5px] text-muted">{d.os_version}</span>
+            <span className="device-version mono text-[10.5px] text-muted">{d.os_version}</span>
             <Dot tone={d.online ? "success" : "neutral"} />
           </>
         ) : (
@@ -258,7 +258,7 @@ export function TopBar({ wb, onOpenPalette }: { wb: Workbench; onOpenPalette: ()
         {wb.realisticMode ? "Realistic PoC" : `Chaos · ${wb.activePreset.replaceAll("_", " ")}`}
       </button>
 
-      <div className="flex-1" />
+      <div className="topbar-spacer flex-1" />
 
       <button
         type="button"

@@ -117,6 +117,11 @@
 .workbench-layout { padding: 0 28px 28px; gap: 20px; }
 .device-stage { width: 310px; padding: 20px; border-radius: 14px; border: 1px solid var(--color-line); background: var(--color-surface); }
 .inspector-panel { border: 1px solid var(--color-line); border-radius: 14px; overflow: hidden; min-height: 360px; }
+.inspector-tabs { overflow-x: auto; }
+.inspector-tabs button { flex-shrink: 0; white-space: nowrap; }
+.panel-header { flex-wrap: wrap; }
+.statusbar { overflow-x: auto; white-space: nowrap; }
+.statusbar > * { flex-shrink: 0; }
 .stats-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
 .stat-card { padding: 18px 16px; background: var(--color-surface); border: 1px solid var(--color-line); border-radius: 12px; }
 .skip-link { position: fixed; top: 8px; left: 8px; transform: translateY(-200%); z-index: 100; padding: 12px; background: white; color: #192d27; border-radius: 8px; }
@@ -151,6 +156,7 @@
   .workbench-layout > .workbench-inspector { min-height: 480px; }
   .device-switcher { min-width: 0; width: 100%; }
   .device-switcher-wrap { flex: 1; min-width: 0; }
+  .device-version, .topbar-spacer { display: none; }
   .device-menu { width: min(340px, calc(100vw - 100px)); }
   .topbar { gap: 8px; padding: 12px; height: auto; flex-wrap: wrap; }
   .topbar-mode { display: none; }
@@ -167,7 +173,7 @@
   .inspector-tabs button { flex-shrink: 0; padding-inline: 12px; }
   .stats-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stats-strip .stat-card:first-child { grid-column: span 2; }
-  .panel-header { flex-wrap: wrap; }
+  .panel-actions { width: 100%; }
   button { min-height: 36px; }
   .input { min-height: 40px; }
   .toasts { right: 12px; width: min(360px, calc(100vw - 92px)); }

@@ -153,7 +153,7 @@ export function Panel({
               {subtitle && <p className="truncate text-[11px] text-muted">{subtitle}</p>}
             </div>
           </div>
-          {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}
+          {actions && <div className="panel-actions flex min-w-0 max-w-full flex-wrap items-center gap-1.5">{actions}</div>}
         </header>
       )}
       <div className={cn("min-h-0 flex-1", bodyClassName ?? "p-3.5")}>{children}</div>

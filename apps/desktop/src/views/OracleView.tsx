@@ -175,7 +175,7 @@ export function OracleView({ wb }: { wb: Workbench }) {
             subtitle="Evaluates captured logs, network waterfall, and Realistic PoC integrity"
             icon={FlaskConical}
             actions={
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <label className="flex items-center gap-1.5 text-[11.5px] text-muted">
                   Max latency
                   <input
