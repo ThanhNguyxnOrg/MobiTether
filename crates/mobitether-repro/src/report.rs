@@ -2,26 +2,10 @@ use mobitether_domain::{LogEntry, ReproBundleManifest, SessionMode, TimelineEven
 
 use crate::redact::redact_sensitive_text;
 
-// Author-written Markdown may contain inline code; redact its contents before restoring
-// delimiters. Backticks embedded in an unquoted credential are not code-span openers.
-fn redact_markdown_text(input: &str) -> String {
-    let mut out = String::new();
-    let mut rest = input;
-    while let Some(open) = rest.find('`') {
-        if open > 0 && !rest.as_bytes()[open - 1].is_ascii_whitespace() {
-            break;
-        }
-        let Some(close) = rest[open + 1..].find('`').map(|pos| open + 1 + pos) else {
-            break;
-        };
-        out.push_str(&redact_sensitive_text(&rest[..open]));
-        out.push('`');
-        out.push_str(&redact_sensitive_text(&rest[open + 1..close]));
-        out.push('`');
-        rest = &rest[close + 1..];
-    }
-    out.push_str(&redact_sensitive_text(rest));
-    out
+// Report form fields are plain prose. Scrub each complete field so formatting cannot
+// separate a credential marker from its value, then escape any remaining code delimiters.
+fn redact_report_text(input: &str) -> String {
+    redact_sensitive_text(input).replace('`', "\\`")
 }
 
 /// Renders a security-triage & QA-ready Markdown report (`poc-report.md`)
@@ -47,7 +31,7 @@ pub fn render_poc_markdown_report(
     };
     let safe_md = |text: &str| {
         if redact_secrets {
-            redact_markdown_text(text)
+            redact_report_text(text)
         } else {
             text.to_string()
         }
@@ -142,7 +126,7 @@ pub fn render_poc_markdown_report(
             let secs = (delta % 60_000) / 1_000;
             let ms = delta % 1_000;
             let text = if redact_secrets {
-                redact_markdown_text(&ev.summary)
+                redact_report_text(&ev.summary)
             } else {
                 ev.summary.clone()
             };
@@ -193,14 +177,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn preserves_code_spans_without_leaking_literal_backtick_credentials() {
+    fn report_formatting_cannot_split_credentials_from_markers() {
         assert_eq!(
-            redact_markdown_text("Observed `password=value`"),
-            "Observed `password=[REDACTED]`"
+            redact_report_text("Observed `password=value`"),
+            "Observed \\`password=[REDACTED]"
         );
         assert_eq!(
-            redact_markdown_text("Observed password=alpha`tail"),
+            redact_report_text("Observed password=alpha`tail"),
             "Observed password=[REDACTED]"
         );
+        for text in [
+            "Cookie: `private_cookie`",
+            "Authorization: Bearer `private_bearer`",
+        ] {
+            assert!(!redact_report_text(text).contains("private_"));
+        }
     }
 }
