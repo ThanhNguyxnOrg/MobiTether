@@ -129,7 +129,10 @@ pub fn render_poc_markdown_report(
                 redact_report_text(&ev.summary)
             } else {
                 ev.summary.clone()
-            };
+            }
+            .replace('|', "\\|")
+            .replace('\r', "")
+            .replace('\n', "<br>");
             md.push_str(&format!(
                 "| `{mins:02}:{secs:02}.{ms:03}` | `{:?}` | `{:?}` | {} |\n",
                 ev.kind, ev.severity, text
