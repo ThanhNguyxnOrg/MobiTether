@@ -8,6 +8,24 @@ fn redact_report_text(input: &str) -> String {
     redact_sensitive_text(input).replace('`', "\\`")
 }
 
+fn timeline_cell(input: &str) -> String {
+    let mut out = String::new();
+    for ch in input.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '\\' => out.push_str("&#92;"),
+            '|' => out.push_str("&#124;"),
+            '`' => out.push_str("&#96;"),
+            '\r' => {}
+            '\n' => out.push_str("<br>"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
 /// Renders a security-triage & QA-ready Markdown report (`poc-report.md`)
 /// synchronized to the session's relative timestamps.
 #[allow(clippy::too_many_arguments)]
@@ -126,13 +144,11 @@ pub fn render_poc_markdown_report(
             let secs = (delta % 60_000) / 1_000;
             let ms = delta % 1_000;
             let text = if redact_secrets {
-                redact_report_text(&ev.summary)
+                redact_sensitive_text(&ev.summary)
             } else {
                 ev.summary.clone()
-            }
-            .replace('|', "\\|")
-            .replace('\r', "")
-            .replace('\n', "<br>");
+            };
+            let text = timeline_cell(&text);
             md.push_str(&format!(
                 "| `{mins:02}:{secs:02}.{ms:03}` | `{:?}` | `{:?}` | {} |\n",
                 ev.kind, ev.severity, text

@@ -325,6 +325,7 @@ mod tests {
                 "Launch affected client from clean state".to_string(),
                 "Open deep link with Authorization: Bearer secret_token_123".to_string(),
                 "{\n  \"note\": \"left|right\",\n  \"password\": \"private_json\"\n}".to_string(),
+                "Check C:\\logs\\| then \\\ncontinue".to_string(),
             ],
             logs: vec![
                 LogEntry {
@@ -354,7 +355,9 @@ mod tests {
         assert!(exported.markdown_preview.contains("[REDACTED]"));
         assert!(!exported.markdown_preview.contains("secret_token_123"));
         assert!(exported.markdown_preview.contains("{<br>"));
-        assert!(exported.markdown_preview.contains("left\\|right"));
+        assert!(exported.markdown_preview.contains("left&#124;right"));
+        assert!(exported.markdown_preview.contains("C:&#92;logs&#92;&#124;"));
+        assert!(exported.markdown_preview.contains("&#92;<br>continue"));
         assert!(!exported.markdown_preview.contains("private_json"));
 
         let inspected = inspect_repro_bundle(&out_zip).unwrap();
