@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/branding/theme.png" alt="MobiTether — Cross-platform Mobile App Testing &amp; Debugging Workbench" width="100%" />
+  <img src="assets/branding/mark/mobitether-mark.svg" alt="MobiTether" width="112" height="112" />
 </p>
 
 <h1 align="center">MobiTether</h1>
@@ -19,15 +19,19 @@
 
 ---
 
-## Live Motion Demo
+## Workbench Preview
 
 <p align="center">
-  <img src="assets/demo/mobitether-demo.gif" alt="MobiTether Live Workbench Walkthrough" width="100%" />
+  <a href="assets/demo/mobitether-workbench-preview.mp4">
+    <img src="assets/demo/mobitether-workbench-preview.gif" alt="MobiTether browser-preview walkthrough of the redesigned Workbench, PoC, Network, Oracle, Environment, and Remote Mac views" width="100%" />
+  </a>
 </p>
 
 <p align="center">
-  <sub>Full HD recording: <a href="assets/demo/mobitether-demo.mp4"><code>assets/demo/mobitether-demo.mp4</code></a> — Flight Recorder, Live Mirror, Auto Crash Detection, Honest TLS Pinning, 8/8 Triage PoC Studio, Chaos Lab, Deterministic Oracle &amp; ⌘K Command Palette.</sub>
+  <a href="assets/demo/mobitether-workbench-preview.mp4">Watch the compressed 32-second video</a> · <a href="assets/demo/mobitether-workbench-preview.png">View the static Workbench screenshot</a>
 </p>
+
+The walkthrough visits all six workspaces and the command palette in **browser preview with built-in simulated fixtures**. It shows the current UI, not a live-device session; native Android/iOS control, Remote Mac pairing, and native ZIP export are not demonstrated.
 
 ---
 
