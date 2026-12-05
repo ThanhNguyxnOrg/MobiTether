@@ -11,13 +11,8 @@ const CREDENTIAL_KEYS: &[&str] = &[
 /// Scrubs common sensitive credentials (Bearer tokens, JWTs, Cookie headers, key=value secrets)
 /// so PoC / Bug Reproduction Bundles can be shared safely with triage teams or issue trackers.
 pub fn redact_sensitive_text(input: &str) -> String {
-    // Decode structured messages first: replacing bytes inside an encoded JSON string can
-    // otherwise consume half an escape or a closing brace (especially for header values).
-    if let Ok(mut value @ (serde_json::Value::Object(_) | serde_json::Value::Array(_))) =
-        serde_json::from_str(input)
-    {
-        scrub_json(&mut value);
-        return value.to_string();
+    if let Some(safe) = redact_json_tokens(input) {
+        return safe;
     }
     let mut out = String::with_capacity(input.len());
 
@@ -33,25 +28,68 @@ pub fn redact_sensitive_text(input: &str) -> String {
     out
 }
 
-fn scrub_json(value: &mut serde_json::Value) {
-    match value {
-        serde_json::Value::Object(fields) => {
-            for (key, value) in fields {
-                if CREDENTIAL_KEYS
-                    .iter()
-                    .chain(["authorization", "cookie", "set-cookie", "x-api-key"].iter())
-                    .any(|sensitive| key.eq_ignore_ascii_case(sensitive))
-                {
-                    *value = serde_json::Value::String("[REDACTED]".to_string());
-                } else {
-                    scrub_json(value);
-                }
+// Validate JSON without materializing its numbers or object maps, then replace only
+// sensitive token spans. Evidence retains duplicate keys, exact numbers and whitespace.
+fn redact_json_tokens(input: &str) -> Option<String> {
+    if !matches!(input.trim_start().as_bytes().first(), Some(b'{' | b'[')) {
+        return None;
+    }
+    serde_json::from_str::<serde::de::IgnoredAny>(input).ok()?;
+    let bytes = input.as_bytes();
+    let mut pos = 0;
+    let mut copied = 0;
+    let mut out = String::with_capacity(input.len());
+    while pos < bytes.len() {
+        if bytes[pos] != b'"' {
+            pos += 1;
+            continue;
+        }
+        let start = pos;
+        pos += 1;
+        while pos < bytes.len() {
+            if bytes[pos] == b'\\' {
+                pos += 2;
+            } else if bytes[pos] == b'"' {
+                pos += 1;
+                break;
+            } else {
+                pos += 1;
             }
         }
-        serde_json::Value::Array(items) => items.iter_mut().for_each(scrub_json),
-        serde_json::Value::String(text) => *text = redact_sensitive_text(text),
-        _ => {}
+        let text: String = serde_json::from_str(&input[start..pos]).ok()?;
+        let mut next = pos;
+        while bytes.get(next).is_some_and(u8::is_ascii_whitespace) {
+            next += 1;
+        }
+        let is_key = bytes.get(next) == Some(&b':');
+        let sensitive_key = is_key
+            && CREDENTIAL_KEYS
+                .iter()
+                .chain(["authorization", "cookie", "set-cookie", "x-api-key"].iter())
+                .any(|key| text.eq_ignore_ascii_case(key));
+        if sensitive_key {
+            next += 1;
+            while bytes.get(next).is_some_and(u8::is_ascii_whitespace) {
+                next += 1;
+            }
+            let mut value = serde_json::Deserializer::from_str(&input[next..])
+                .into_iter::<serde::de::IgnoredAny>();
+            value.next()?.ok()?;
+            out.push_str(&input[copied..next]);
+            out.push_str("\"[REDACTED]\"");
+            pos = next + value.byte_offset();
+            copied = pos;
+        } else {
+            let safe = redact_sensitive_text(&text);
+            if safe != text {
+                out.push_str(&input[copied..start]);
+                out.push_str(&serde_json::to_string(&safe).ok()?);
+                copied = pos;
+            }
+        }
     }
+    out.push_str(&input[copied..]);
+    Some(out)
 }
 
 fn redact_line(line: &str) -> String {
@@ -186,6 +224,18 @@ fn redact_kv_key(s: &str, key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preserves_duplicate_members_and_exact_numbers_while_scrubbing_json_keys() {
+        let raw = r#"{ "value":1, "value":2, "large":123456789012345678901234567890, "precise":0.123456789012345678901234567890, "huge":1e400 }"#;
+        assert_eq!(redact_sensitive_text(raw), raw);
+        let raw = r#"{"Bearer private_key":1, "value":1,"value":2,"large":123456789012345678901234567890,"token":"private_value"}"#;
+        let safe = redact_sensitive_text(raw);
+        assert!(!safe.contains("private_"));
+        assert!(safe.contains(r#""Bearer [REDACTED]":1"#));
+        assert!(safe.contains(r#""value":1,"value":2,"large":123456789012345678901234567890"#));
+        serde_json::from_str::<serde::de::IgnoredAny>(&safe).unwrap();
+    }
 
     #[test]
     fn preserves_embedded_json_escapes_and_header_structure() {
