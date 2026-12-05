@@ -183,8 +183,11 @@ pub fn export_repro_bundle(req: &BundleBuildRequest, out_zip: &Path) -> Result<E
     };
 
     let expected_vs_actual = match (req.expected.as_deref(), req.actual_impact.as_deref()) {
-        (Some(e), Some(a)) => Some((e, a)),
-        _ => None,
+        (None, None) => None,
+        (expected, actual) => Some((
+            expected.unwrap_or("_not provided_"),
+            actual.unwrap_or("_not provided_"),
+        )),
     };
 
     let markdown = render_poc_markdown_report(
@@ -381,6 +384,17 @@ mod tests {
                     serde_json::from_str::<serde_json::Value>(line).unwrap();
                 }
             }
+        }
+
+        for (expected, actual) in [(Some("Expected only"), None), (None, Some("Observed only"))] {
+            let mut partial = req.clone();
+            partial.expected = expected.map(str::to_string);
+            partial.actual_impact = actual.map(str::to_string);
+            let report = export_repro_bundle(&partial, &out_zip)
+                .unwrap()
+                .markdown_preview;
+            assert!(report.contains(expected.or(actual).unwrap()));
+            assert!(report.contains("_not provided_"));
         }
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
