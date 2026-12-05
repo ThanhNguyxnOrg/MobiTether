@@ -112,6 +112,7 @@ fn redact_kv_key(s: &str, key: &str) -> String {
         if !bytes.get(start).is_some_and(|c| b"=:".contains(c)) {
             continue;
         }
+        let json_value = bytes[start] == b':';
         start += 1;
         while bytes.get(start).is_some_and(u8::is_ascii_whitespace) {
             start += 1;
@@ -130,7 +131,10 @@ fn redact_kv_key(s: &str, key: &str) -> String {
                     end += 2;
                     continue;
                 }
-            } else if bytes[end].is_ascii_whitespace() || b"&\"',;} ]#\\".contains(&bytes[end]) {
+            } else if bytes[end].is_ascii_whitespace()
+                || b"&\"',;`".contains(&bytes[end])
+                || (json_value && b"}]".contains(&bytes[end]))
+            {
                 break;
             }
             end += 1;
@@ -147,6 +151,20 @@ fn redact_kv_key(s: &str, key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn redacts_full_unquoted_passwords_and_preserves_markdown_and_json_delimiters() {
+        assert_eq!(
+            redact_sensitive_text(r"password=alpha]suffix\tail#fragment"),
+            "password=[REDACTED]"
+        );
+        assert_eq!(
+            redact_sensitive_text("Observed `password=value`"),
+            "Observed `password=[REDACTED]`"
+        );
+        let safe = redact_sensitive_text(r#"{"password":123,"token":456}"#);
+        assert_eq!(safe, r#"{"password":[REDACTED],"token":[REDACTED]}"#);
+    }
 
     #[test]
     fn redacts_oauth_client_secrets_in_queries_and_json() {
