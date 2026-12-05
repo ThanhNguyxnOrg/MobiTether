@@ -15,9 +15,11 @@ fn timeline_cell(input: &str) -> String {
             '&' => out.push_str("&amp;"),
             '<' => out.push_str("&lt;"),
             '>' => out.push_str("&gt;"),
-            '\\' => out.push_str("&#92;"),
-            '|' => out.push_str("&#124;"),
-            '`' => out.push_str("&#96;"),
+            // These must remain literal even when the author used code spans, links,
+            // emphasis, strike-through or math syntax in the plain-text step field.
+            '\\' | '|' | '`' | '*' | '_' | '~' | '[' | ']' | '!' | '$' => {
+                out.push_str(&format!("&#{};", ch as u32));
+            }
             '\r' => {}
             '\n' => out.push_str("<br>"),
             _ => out.push(ch),
