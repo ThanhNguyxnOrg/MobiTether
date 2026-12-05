@@ -18,6 +18,7 @@ import type { LucideIcon } from "lucide-react";
 import type { Workbench } from "../state/useWorkbench";
 import { NAV } from "./Shell";
 import { Kbd, cn } from "./ui";
+import { isPreviewRuntime } from "../api";
 
 interface PaletteCommand {
   id: string;
@@ -135,7 +136,7 @@ export function CommandPalette({ wb, open, onClose }: { wb: Workbench; open: boo
       {
         id: "export",
         group: "PoC",
-        label: "Export PoC bundle (.zip)",
+        label: isPreviewRuntime ? "Preview PoC report" : "Export PoC bundle (.zip)",
         icon: FileArchive,
         run: () => void wb.exportBundle(),
       },
