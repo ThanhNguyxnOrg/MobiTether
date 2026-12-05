@@ -104,7 +104,8 @@
   }
 }
 
-.app-sidebar { width: 232px; background: #172e27; color: #b4c6bc; }
+.app-sidebar { width: 232px; overflow-y: auto; overscroll-behavior: contain; background: #172e27; color: #b4c6bc; }
+.app-sidebar nav, .sidebar-brand, .sidebar-summary, .sidebar-footer { flex-shrink: 0; }
 .sidebar-brand { color: #f2f7f3; }
 .sidebar-section { color: #90ab9e; font-size: 10px; letter-spacing: .13em; text-transform: uppercase; }
 .sidebar-nav { min-height: 42px; color: #bfd0c6; }
