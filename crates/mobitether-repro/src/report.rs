@@ -2,6 +2,28 @@ use mobitether_domain::{LogEntry, ReproBundleManifest, SessionMode, TimelineEven
 
 use crate::redact::redact_sensitive_text;
 
+// Author-written Markdown may contain inline code; redact its contents before restoring
+// delimiters. Backticks embedded in an unquoted credential are not code-span openers.
+fn redact_markdown_text(input: &str) -> String {
+    let mut out = String::new();
+    let mut rest = input;
+    while let Some(open) = rest.find('`') {
+        if open > 0 && !rest.as_bytes()[open - 1].is_ascii_whitespace() {
+            break;
+        }
+        let Some(close) = rest[open + 1..].find('`').map(|pos| open + 1 + pos) else {
+            break;
+        };
+        out.push_str(&redact_sensitive_text(&rest[..open]));
+        out.push('`');
+        out.push_str(&redact_sensitive_text(&rest[open + 1..close]));
+        out.push('`');
+        rest = &rest[close + 1..];
+    }
+    out.push_str(&redact_sensitive_text(rest));
+    out
+}
+
 /// Renders a security-triage & QA-ready Markdown report (`poc-report.md`)
 /// synchronized to the session's relative timestamps.
 #[allow(clippy::too_many_arguments)]
@@ -16,11 +38,25 @@ pub fn render_poc_markdown_report(
     redact_secrets: bool,
 ) -> String {
     let mut md = String::new();
+    let safe = |text: &str| {
+        if redact_secrets {
+            redact_sensitive_text(text)
+        } else {
+            text.to_string()
+        }
+    };
+    let safe_md = |text: &str| {
+        if redact_secrets {
+            redact_markdown_text(text)
+        } else {
+            text.to_string()
+        }
+    };
 
-    md.push_str(&format!("# {}\n\n", title));
+    md.push_str(&format!("# {}\n\n", safe_md(title)));
 
     if let Some(sum) = summary {
-        md.push_str(sum.trim());
+        md.push_str(&safe_md(sum.trim()));
         md.push_str("\n\n");
     }
 
@@ -59,21 +95,26 @@ pub fn render_poc_markdown_report(
         "| **Platform** | `{:?}` ({:?}) |\n",
         manifest.platform, manifest.device_kind
     ));
-    md.push_str(&format!("| **Device** | `{}` |\n", manifest.device_name));
+    md.push_str(&format!(
+        "| **Device** | `{}` |\n",
+        safe(&manifest.device_name)
+    ));
     md.push_str(&format!(
         "| **OS Version** | `{}` |\n",
-        manifest.os_version.as_deref().unwrap_or("Unknown")
+        safe(manifest.os_version.as_deref().unwrap_or("Unknown"))
     ));
     md.push_str(&format!(
         "| **App Identifier** | `{}` |\n",
-        manifest
-            .app_identifier
-            .as_deref()
-            .unwrap_or("Not specified")
+        safe(
+            manifest
+                .app_identifier
+                .as_deref()
+                .unwrap_or("Not specified")
+        )
     ));
     md.push_str(&format!(
         "| **App Version** | `{}` |\n",
-        manifest.app_version.as_deref().unwrap_or("Not specified")
+        safe(manifest.app_version.as_deref().unwrap_or("Not specified"))
     ));
     md.push_str(&format!(
         "| **Host OS** | `{}` |\n\n",
@@ -82,8 +123,8 @@ pub fn render_poc_markdown_report(
 
     if let Some((expected, actual)) = expected_vs_actual {
         md.push_str("## 3. Expected vs. Observed Impact\n\n");
-        md.push_str(&format!("- **Expected**: {}\n", expected));
-        md.push_str(&format!("- **Observed Impact**: {}\n\n", actual));
+        md.push_str(&format!("- **Expected**: {}\n", safe_md(expected)));
+        md.push_str(&format!("- **Observed Impact**: {}\n\n", safe_md(actual)));
     }
 
     // Synchronized Timeline
@@ -101,7 +142,7 @@ pub fn render_poc_markdown_report(
             let secs = (delta % 60_000) / 1_000;
             let ms = delta % 1_000;
             let text = if redact_secrets {
-                redact_sensitive_text(&ev.summary)
+                redact_markdown_text(&ev.summary)
             } else {
                 ev.summary.clone()
             };
@@ -141,12 +182,25 @@ pub fn render_poc_markdown_report(
         md.push_str("- `crash.txt` — Extracted crash / fatal highlights\n");
     }
     for art in artifacts {
-        md.push_str(&format!("- `artifacts/{art}`\n"));
+        md.push_str(&format!("- `artifacts/{}`\n", safe(art)));
     }
 
-    if redact_secrets {
-        redact_sensitive_text(&md)
-    } else {
-        md
+    md
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preserves_code_spans_without_leaking_literal_backtick_credentials() {
+        assert_eq!(
+            redact_markdown_text("Observed `password=value`"),
+            "Observed `password=[REDACTED]`"
+        );
+        assert_eq!(
+            redact_markdown_text("Observed password=alpha`tail"),
+            "Observed password=[REDACTED]"
+        );
     }
 }

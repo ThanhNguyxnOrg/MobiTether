@@ -132,7 +132,7 @@ fn redact_kv_key(s: &str, key: &str) -> String {
                     continue;
                 }
             } else if bytes[end].is_ascii_whitespace()
-                || b"&\"',;`".contains(&bytes[end])
+                || b"&\"',;".contains(&bytes[end])
                 || (json_value && b"}]".contains(&bytes[end]))
             {
                 break;
@@ -157,14 +157,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn redacts_full_unquoted_passwords_and_preserves_markdown_and_json_delimiters() {
+    fn redacts_full_unquoted_passwords_and_preserves_json_delimiters() {
         assert_eq!(
             redact_sensitive_text(r"password=alpha]suffix\tail#fragment"),
             "password=[REDACTED]"
         );
         assert_eq!(
-            redact_sensitive_text("Observed `password=value`"),
-            "Observed `password=[REDACTED]`"
+            redact_sensitive_text("Observed password=alpha`tail"),
+            "Observed password=[REDACTED]"
         );
         let safe = redact_sensitive_text(r#"{"password":123,"token":456}"#);
         let parsed: serde_json::Value = serde_json::from_str(&safe).unwrap();
