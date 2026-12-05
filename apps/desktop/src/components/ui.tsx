@@ -97,9 +97,9 @@ export function Button({
       type="button"
       className={cn(
         "inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-        size === "sm" && "h-7 px-2 text-[12px]",
-        size === "md" && "h-8 px-3 text-[12.5px]",
-        size === "icon" && "h-7 w-7",
+        size === "sm" && "h-8 px-2.5 text-[12px]",
+        size === "md" && "h-9 px-3.5 text-[13px]",
+        size === "icon" && "h-8 w-8",
         BUTTON_VARIANT[variant],
         className,
       )}
@@ -143,9 +143,9 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className={cn("flex min-h-0 flex-col rounded-lg border border-line bg-surface", className)}>
+    <section className={cn("flex min-h-0 min-w-0 flex-col rounded-xl border border-line bg-surface", className)}>
       {(title || actions) && (
-        <header className="flex min-h-10 items-center justify-between gap-3 border-b border-line px-3.5 py-2">
+        <header className="panel-header flex min-h-12 items-center justify-between gap-3 border-b border-line px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
             {Icon && <Icon className="h-3.5 w-3.5 shrink-0 text-muted" strokeWidth={2} />}
             <div className="min-w-0">
@@ -163,7 +163,7 @@ export function Panel({
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <label className="block space-y-1.5">
+    <label className="block min-w-0 space-y-1.5">
       <span className="label block">{label}</span>
       {children}
       {hint && <span className="block text-[11px] leading-relaxed text-muted">{hint}</span>}
@@ -229,11 +229,12 @@ export function Segmented<T extends string>({
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
+          aria-pressed={value === o.value}
           className={cn(
             "inline-flex items-center gap-1.5 rounded-[5px] font-medium transition-colors",
             size === "sm" ? "h-6 px-2 text-[11.5px]" : "h-7 px-2.5 text-[12px]",
             value === o.value
-              ? "bg-surface-3 text-fg shadow-[0_1px_2px_rgb(0_0_0/0.4)] ring-1 ring-inset ring-line-strong"
+              ? "bg-surface text-fg shadow-sm ring-1 ring-inset ring-line-strong"
               : "text-muted hover:text-fg",
           )}
         >
@@ -277,12 +278,12 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3 pb-4">
+    <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
       <div className="min-w-0">
-        <h2 className="text-[17px] font-semibold tracking-tight text-fg">{title}</h2>
-        {description && <p className="mt-0.5 max-w-3xl text-[12.5px] leading-relaxed text-muted">{description}</p>}
+        <h1 className="text-[26px] font-semibold tracking-[-.035em] text-fg">{title}</h1>
+        {description && <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-muted">{description}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="page-actions flex items-center gap-2">{actions}</div>}
     </div>
   );
 }

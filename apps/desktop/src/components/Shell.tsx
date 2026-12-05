@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Activity,
   Apple,
   Check,
   ChevronDown,
@@ -45,17 +44,16 @@ export function PlatformIcon({ device, className }: { device: Pick<Device, "plat
 
 export function IconRail({ wb }: { wb: Workbench }) {
   return (
-    <aside className="flex w-[52px] shrink-0 flex-col items-center gap-1 border-r border-line bg-surface py-2.5">
-      <div
-        className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg"
-        title="MobiTether"
-      >
-        <img
-          src="/logo.png"
-          alt="MobiTether"
-          className="h-9 w-9 object-contain drop-shadow-[0_0_8px_rgba(56,189,248,0.35)]"
-        />
+    <aside className="app-sidebar flex shrink-0 flex-col px-4 py-6">
+      <div className="sidebar-brand mb-9 flex items-center gap-2.5 px-2" title="MobiTether">
+        <img src="/mobitether-mark.svg" alt="" className="h-8 w-8 shrink-0 object-contain" />
+        <div className="sidebar-label">
+          <span className="block text-[18px] font-semibold tracking-tight">MobiTether<span className="text-[#b6e5c7]">.</span></span>
+          <span className="block text-[10px] tracking-[.08em] text-[#9cb6a7]">MOBILE DEBUGGING WORKBENCH</span>
+        </div>
       </div>
+      <p className="sidebar-section mb-3 px-3">Workspace</p>
+      <nav aria-label="Workspace" className="flex w-full flex-col gap-1.5">
       {NAV.map((n) => {
         const active = wb.view === n.id;
         const badge =
@@ -71,40 +69,34 @@ export function IconRail({ wb }: { wb: Workbench }) {
             key={n.id}
             type="button"
             onClick={() => wb.setView(n.id)}
-            className={cn(
-              "group relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors",
-              active ? "bg-surface-3 text-fg" : "text-muted hover:bg-surface-2 hover:text-fg",
-            )}
+            className="sidebar-nav group relative flex w-full items-center gap-3 rounded-lg px-3 text-left text-[12px] font-medium"
             aria-label={n.label}
+            aria-current={active ? "page" : undefined}
+            title={n.label}
           >
-            {active && <span className="absolute -left-2 h-5 w-[3px] rounded-r bg-gradient-to-b from-info via-accent to-violet" />}
-            <n.icon className="h-[17px] w-[17px]" strokeWidth={1.9} />
+            <n.icon className="h-[17px] w-[17px] shrink-0" strokeWidth={1.9} />
+            <span className="sidebar-label flex-1 leading-snug">{n.label}</span>
             {badge && (
               <span
                 className={cn(
-                  "absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ring-2 ring-surface",
+                  "h-1.5 w-1.5 shrink-0 rounded-full",
                   badge === "warn" && "bg-warn",
                   badge === "danger" && "bg-danger",
                   badge === "success" && "bg-success",
                 )}
               />
             )}
-            <span className="pointer-events-none absolute left-11 z-50 flex items-center gap-2 whitespace-nowrap rounded-md border border-line-strong bg-surface-3 px-2 py-1 text-[11.5px] font-medium text-fg opacity-0 shadow-xl transition-opacity group-hover:opacity-100">
-              {n.label}
-              <Kbd>⌘{n.shortcut}</Kbd>
-            </span>
           </button>
         );
       })}
+      </nav>
       <div className="flex-1" />
-      <button
-        type="button"
-        onClick={() => wb.setView("environment")}
-        className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg"
-        title="Environment health"
-      >
-        <Activity className="h-4 w-4" />
-      </button>
+      <div className="sidebar-summary mt-6 rounded-xl p-4">
+        <div className="mb-2 flex items-center gap-2 text-[12px] font-medium text-[#e0eee5]"><ShieldCheck className="h-4 w-4 text-[#a7d6b9]" />Your devices. Your data.</div>
+        <p className="text-[11px] leading-relaxed text-[#a9c1b2]">A local-first workspace. No hosted device farms or cloud accounts.</p>
+        <button type="button" onClick={() => wb.setView("environment")} className="mt-3 text-[11px] font-medium text-[#d8eee0] hover:text-white">Check environment →</button>
+      </div>
+      <div className="sidebar-footer mt-5 flex items-center justify-between px-2 text-[10px] text-[#9cb6a7]"><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-[#a7d6b9]" />Local workspace</span><span>v{version}</span></div>
     </aside>
   );
 }
@@ -120,15 +112,19 @@ function DeviceSwitcher({ wb }: { wb: Workbench }) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", escape);
+    return () => { window.removeEventListener("mousedown", close); window.removeEventListener("keydown", escape); };
   }, [open]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="device-switcher-wrap relative">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex h-8 min-w-[240px] items-center gap-2 rounded-md border border-line bg-surface-2 pl-2 pr-1.5 text-left hover:border-line-strong"
+        aria-expanded={open}
+        aria-controls="device-menu"
+        className="device-switcher flex h-9 min-w-[220px] items-center gap-2 rounded-lg border border-line bg-surface pl-2.5 pr-2 text-left hover:border-line-strong"
       >
         {d ? (
           <>
@@ -147,7 +143,7 @@ function DeviceSwitcher({ wb }: { wb: Workbench }) {
         <ChevronDown className="h-3.5 w-3.5 text-muted" />
       </button>
       {open && (
-        <div className="absolute left-0 top-9 z-50 w-[340px] animate-pop-in overflow-hidden rounded-lg border border-line-strong bg-surface-2 shadow-2xl shadow-black/60">
+        <div id="device-menu" className="device-menu absolute left-0 top-10 z-50 w-[340px] animate-pop-in overflow-hidden rounded-xl border border-line-strong bg-surface shadow-xl shadow-black/10">
           <div className="flex items-center justify-between border-b border-line px-3 py-2">
             <span className="label">Targets · {wb.devices.length}</span>
             <button
@@ -244,14 +240,14 @@ function RecordButton({ wb }: { wb: Workbench }) {
 
 export function TopBar({ wb, onOpenPalette }: { wb: Workbench; onOpenPalette: () => void }) {
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-line bg-surface px-3">
+    <header className="topbar flex h-[68px] shrink-0 items-center gap-3 border-b border-line bg-surface px-7">
       <DeviceSwitcher wb={wb} />
 
       <button
         type="button"
         onClick={() => wb.setView("network")}
         className={cn(
-          "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium ring-1 ring-inset transition-colors",
+          "topbar-mode flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium ring-1 ring-inset transition-colors",
           wb.realisticMode
             ? "bg-success/10 text-success ring-success/30 hover:bg-success/15"
             : "bg-warn/10 text-warn ring-warn/35 hover:bg-warn/15",
@@ -267,7 +263,8 @@ export function TopBar({ wb, onOpenPalette }: { wb: Workbench; onOpenPalette: ()
       <button
         type="button"
         onClick={onOpenPalette}
-        className="hidden h-8 w-[280px] items-center gap-2 rounded-md border border-line bg-bg px-2.5 text-[12.5px] text-faint hover:border-line-strong hover:text-muted md:flex"
+        aria-label="Search commands"
+        className="topbar-search hidden h-9 w-[240px] items-center gap-2 rounded-lg border border-line bg-bg px-3 text-[12px] text-faint hover:border-line-strong hover:text-muted md:flex"
       >
         <Search className="h-3.5 w-3.5" />
         <span className="flex-1 text-left">Search commands…</span>
@@ -290,7 +287,7 @@ export function StatusBar({ wb }: { wb: Workbench }) {
     </span>
   );
   return (
-    <footer className="mono flex h-6 shrink-0 items-center gap-4 border-t border-line bg-surface px-3 text-[10.5px] text-muted">
+    <footer className="statusbar mono flex h-8 shrink-0 items-center gap-4 border-t border-line bg-surface px-5 text-[10px] text-muted">
       <span className="text-fg-2">{d ? d.host_os.replace("_", "") : "…"}</span>
       {item(d?.android_ready, "Android")}
       {item(d?.ios_usb_ready, "iOS USB")}
@@ -312,17 +309,17 @@ const TOAST_TONE = { success: "text-success", danger: "text-danger", info: "text
 
 export function Toasts({ wb }: { wb: Workbench }) {
   return (
-    <div className="pointer-events-none fixed bottom-9 right-4 z-[60] flex w-[360px] flex-col gap-2">
+    <div aria-live="polite" aria-relevant="additions" className="toasts pointer-events-none fixed bottom-11 right-4 z-[60] flex w-[360px] flex-col gap-2">
       {wb.toasts.map((t) => {
         const Icon = TOAST_ICON[t.tone];
         return (
           <div
             key={t.id}
-            className="pointer-events-auto flex animate-slide-up items-start gap-2.5 rounded-lg border border-line-strong bg-surface-3/95 px-3 py-2.5 shadow-2xl shadow-black/50 backdrop-blur"
+            className="pointer-events-auto flex animate-slide-up items-start gap-2.5 rounded-xl border border-line-strong bg-surface px-4 py-3 shadow-lg shadow-black/10"
           >
             <Icon className={cn("mt-px h-4 w-4 shrink-0", TOAST_TONE[t.tone])} />
             <p className="flex-1 text-[12px] leading-relaxed text-fg">{t.message}</p>
-            <button type="button" onClick={() => wb.dismissToast(t.id)} className="text-muted hover:text-fg">
+            <button aria-label="Dismiss notification" type="button" onClick={() => wb.dismissToast(t.id)} className="text-muted hover:text-fg">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>

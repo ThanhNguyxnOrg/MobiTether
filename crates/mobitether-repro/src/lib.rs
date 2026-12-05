@@ -33,6 +33,23 @@ pub enum ReproError {
 
 pub type Result<T> = std::result::Result<T, ReproError>;
 
+// Scrub string values before serialization so header redaction cannot truncate JSONL syntax.
+fn serialize_evidence(value: &impl Serialize, redact: bool) -> serde_json::Result<String> {
+    fn scrub(value: &mut serde_json::Value) {
+        match value {
+            serde_json::Value::String(text) => *text = redact_sensitive_text(text),
+            serde_json::Value::Array(items) => items.iter_mut().for_each(scrub),
+            serde_json::Value::Object(fields) => fields.values_mut().for_each(scrub),
+            _ => {}
+        }
+    }
+    let mut value = serde_json::to_value(value)?;
+    if redact {
+        scrub(&mut value);
+    }
+    serde_json::to_string(&value)
+}
+
 /// Input configuration for building a portable Reproduction / PoC Bundle.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BundleBuildRequest {
@@ -193,7 +210,7 @@ pub fn export_repro_bundle(req: &BundleBuildRequest, out_zip: &Path) -> Result<E
 
     // 1. manifest.json
     zip.start_file("manifest.json", options)?;
-    zip.write_all(serde_json::to_string_pretty(&manifest)?.as_bytes())?;
+    zip.write_all(serialize_evidence(&manifest, req.redact_secrets)?.as_bytes())?;
 
     // 2. poc-report.md
     zip.start_file("poc-report.md", options)?;
@@ -202,10 +219,7 @@ pub fn export_repro_bundle(req: &BundleBuildRequest, out_zip: &Path) -> Result<E
     // 3. timeline.jsonl
     zip.start_file("timeline.jsonl", options)?;
     for ev in &events {
-        let mut line = serde_json::to_string(ev)?;
-        if req.redact_secrets {
-            line = redact_sensitive_text(&line);
-        }
+        let line = serialize_evidence(ev, req.redact_secrets)?;
         zip.write_all(line.as_bytes())?;
         zip.write_all(b"\n")?;
     }
@@ -214,10 +228,7 @@ pub fn export_repro_bundle(req: &BundleBuildRequest, out_zip: &Path) -> Result<E
     if !req.logs.is_empty() {
         zip.start_file("logs.jsonl", options)?;
         for entry in &req.logs {
-            let mut line = serde_json::to_string(entry)?;
-            if req.redact_secrets {
-                line = redact_sensitive_text(&line);
-            }
+            let line = serialize_evidence(entry, req.redact_secrets)?;
             zip.write_all(line.as_bytes())?;
             zip.write_all(b"\n")?;
         }
@@ -266,6 +277,24 @@ pub fn inspect_repro_bundle(zip_path: &Path) -> Result<ReproBundleManifest> {
 mod tests {
     use super::*;
     use mobitether_domain::LogLevel;
+    use std::io::Read;
+
+    #[test]
+    fn redaction_preserves_structured_log_syntax_and_opt_out() {
+        let entry = LogEntry {
+            timestamp: None,
+            level: LogLevel::Info,
+            tag: "HTTP".to_string(),
+            message: "Cookie: session=private; theme=dark".to_string(),
+            is_crash: false,
+        };
+        let safe = serialize_evidence(&entry, true).unwrap();
+        let parsed: LogEntry = serde_json::from_str(&safe).unwrap();
+        assert_eq!(parsed.message, "Cookie: [REDACTED]");
+        let raw: LogEntry =
+            serde_json::from_str(&serialize_evidence(&entry, false).unwrap()).unwrap();
+        assert_eq!(raw, entry);
+    }
 
     #[test]
     fn exports_and_inspects_realistic_poc_zip_bundle() {
@@ -277,7 +306,7 @@ mod tests {
 
         let req = BundleBuildRequest {
             title: "Auth Flow State Issue on iOS Client".to_string(),
-            summary: Some("Demonstrates reproducible client behavior under realistic conditions.".to_string()),
+            summary: Some("Captured password=private_summary".to_string()),
             expected: Some("Client rejects expired auth state.".to_string()),
             actual_impact: Some("Client enters inconsistent session state.".to_string()),
             mode: SessionMode::RealisticPoc,
@@ -293,13 +322,22 @@ mod tests {
                 "Launch affected client from clean state".to_string(),
                 "Open deep link with Authorization: Bearer secret_token_123".to_string(),
             ],
-            logs: vec![LogEntry {
-                timestamp: Some("12-02 14:00:01.000".to_string()),
-                level: LogLevel::Fatal,
-                tag: "AuthManager".to_string(),
-                message: "FATAL EXCEPTION: token=super_secret_val".to_string(),
-                is_crash: true,
-            }],
+            logs: vec![
+                LogEntry {
+                    timestamp: Some("12-02 14:00:01.000".to_string()),
+                    level: LogLevel::Fatal,
+                    tag: "AuthManager".to_string(),
+                    message: "FATAL EXCEPTION: token=super_secret_val".to_string(),
+                    is_crash: true,
+                },
+                LogEntry {
+                    timestamp: None,
+                    level: LogLevel::Info,
+                    tag: "HTTP".to_string(),
+                    message: "Cookie: session=private_cookie".to_string(),
+                    is_crash: false,
+                },
+            ],
             artifact_paths: vec![fake_video],
             redact_secrets: true,
         };
@@ -315,6 +353,35 @@ mod tests {
         let inspected = inspect_repro_bundle(&out_zip).unwrap();
         assert_eq!(inspected.session_id, exported.manifest.session_id);
         assert_eq!(inspected.device_name, "iPhone 16 Pro");
+
+        let mut archive = zip::ZipArchive::new(File::open(&out_zip).unwrap()).unwrap();
+        for name in [
+            "manifest.json",
+            "poc-report.md",
+            "timeline.jsonl",
+            "logs.jsonl",
+            "crash.txt",
+        ] {
+            let mut text = String::new();
+            archive
+                .by_name(name)
+                .unwrap()
+                .read_to_string(&mut text)
+                .unwrap();
+            for secret in [
+                "private_summary",
+                "private_cookie",
+                "super_secret_val",
+                "secret_token_123",
+            ] {
+                assert!(!text.contains(secret), "{name} leaked {secret}");
+            }
+            if name.ends_with("jsonl") {
+                for line in text.lines() {
+                    serde_json::from_str::<serde_json::Value>(line).unwrap();
+                }
+            }
+        }
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
     }

@@ -55,6 +55,7 @@ export function TetherView({ wb }: { wb: Workbench }) {
                   setTransport(x.id);
                   wb.setRemoteUrl(x.url);
                 }}
+                aria-pressed={transport === x.id}
                 className={cn(
                   "flex flex-col gap-2 rounded-lg border p-3 text-left transition-colors",
                   transport === x.id ? "border-accent/60 bg-accent/[0.07]" : "border-line bg-surface hover:border-line-strong",

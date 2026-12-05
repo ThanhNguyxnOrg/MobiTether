@@ -28,8 +28,9 @@ class MobiTetherAddon:
                     data = json.load(f)
                 self._rules = data if isinstance(data, list) else []
                 self._rules_mtime = st.st_mtime
-        except OSError:
+        except (OSError, ValueError):
             self._rules = []
+            self._rules_mtime = 0.0
 
     def _match_rule(self, flow: http.HTTPFlow) -> dict | None:
         self._reload_rules_if_changed()

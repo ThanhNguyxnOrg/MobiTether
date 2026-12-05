@@ -39,11 +39,12 @@ export function App() {
   }, [setView, toggleRecording]);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-bg text-fg">
+    <div className="flex h-dvh overflow-hidden bg-bg text-fg">
+      <a className="skip-link" href="#workspace">Skip to workspace</a>
       <IconRail wb={wb} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar wb={wb} onOpenPalette={() => setPaletteOpen(true)} />
-        <main className="min-h-0 flex-1 overflow-auto">
+        <main id="workspace" tabIndex={-1} className="app-main min-h-0 flex-1 overflow-auto">
           {wb.view === "workbench" && <WorkbenchView wb={wb} />}
           {wb.view === "repro" && <ReproView wb={wb} />}
           {wb.view === "network" && <NetworkView wb={wb} />}

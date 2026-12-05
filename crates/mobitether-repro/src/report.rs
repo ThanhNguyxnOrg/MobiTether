@@ -33,11 +33,19 @@ pub fn render_poc_markdown_report(
     md.push_str(&format!("- **Session Mode**: `{}`\n", mode_label));
     md.push_str(&format!(
         "- **Network Mocking**: `{}`\n",
-        if manifest.network_mock_active { "ON" } else { "OFF" }
+        if manifest.network_mock_active {
+            "ON"
+        } else {
+            "OFF"
+        }
     ));
     md.push_str(&format!(
         "- **Proxy Tampering**: `{}`\n",
-        if manifest.proxy_tampering_active { "ON" } else { "OFF" }
+        if manifest.proxy_tampering_active {
+            "ON"
+        } else {
+            "OFF"
+        }
     ));
     md.push_str(&format!(
         "- **Captured At (UTC)**: `{}`\n\n",
@@ -47,7 +55,10 @@ pub fn render_poc_markdown_report(
     // Environment Metadata
     md.push_str("## 2. Affected Environment\n\n");
     md.push_str("| Field | Value |\n| :--- | :--- |\n");
-    md.push_str(&format!("| **Platform** | `{:?}` ({:?}) |\n", manifest.platform, manifest.device_kind));
+    md.push_str(&format!(
+        "| **Platform** | `{:?}` ({:?}) |\n",
+        manifest.platform, manifest.device_kind
+    ));
     md.push_str(&format!("| **Device** | `{}` |\n", manifest.device_name));
     md.push_str(&format!(
         "| **OS Version** | `{}` |\n",
@@ -55,13 +66,19 @@ pub fn render_poc_markdown_report(
     ));
     md.push_str(&format!(
         "| **App Identifier** | `{}` |\n",
-        manifest.app_identifier.as_deref().unwrap_or("Not specified")
+        manifest
+            .app_identifier
+            .as_deref()
+            .unwrap_or("Not specified")
     ));
     md.push_str(&format!(
         "| **App Version** | `{}` |\n",
         manifest.app_version.as_deref().unwrap_or("Not specified")
     ));
-    md.push_str(&format!("| **Host OS** | `{}` |\n\n", manifest.host_os.label()));
+    md.push_str(&format!(
+        "| **Host OS** | `{}` |\n\n",
+        manifest.host_os.label()
+    ));
 
     if let Some((expected, actual)) = expected_vs_actual {
         md.push_str("## 3. Expected vs. Observed Impact\n\n");
@@ -75,7 +92,9 @@ pub fn render_poc_markdown_report(
         md.push_str("_No timeline events recorded._\n\n");
     } else {
         let base_ts = manifest.created_at;
-        md.push_str("| Video Offset | Kind | Severity | Event |\n| :---: | :---: | :---: | :--- |\n");
+        md.push_str(
+            "| Video Offset | Kind | Severity | Event |\n| :---: | :---: | :---: | :--- |\n",
+        );
         for ev in events {
             let delta = (ev.timestamp - base_ts).num_milliseconds().max(0);
             let mins = delta / 60_000;
@@ -125,5 +144,9 @@ pub fn render_poc_markdown_report(
         md.push_str(&format!("- `artifacts/{art}`\n"));
     }
 
-    md
+    if redact_secrets {
+        redact_sensitive_text(&md)
+    } else {
+        md
+    }
 }

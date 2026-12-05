@@ -44,19 +44,19 @@ function PhoneFrame({ wb }: { wb: Workbench }) {
   const isIos = d?.platform === "ios";
 
   return (
-    <div className="relative mx-auto aspect-[9/19] w-full max-w-[236px] rounded-[38px] bg-gradient-to-b from-[#2a2e36] to-[#15171c] p-[7px] shadow-[0_30px_60px_-20px_rgb(0_0_0/0.8),inset_0_0_0_1px_rgb(255_255_255/0.06)]">
+    <div className="relative mx-auto aspect-[9/19] w-full max-w-[190px] rounded-[30px] bg-[#263e33] p-[6px] shadow-[0_16px_32px_-16px_rgb(25_45_39/0.4)]">
       {/* hardware buttons */}
       <span className="absolute -left-[3px] top-[22%] h-8 w-[3px] rounded-l bg-[#2a2e36]" />
       <span className="absolute -left-[3px] top-[31%] h-12 w-[3px] rounded-l bg-[#2a2e36]" />
       <span className="absolute -right-[3px] top-[27%] h-16 w-[3px] rounded-r bg-[#2a2e36]" />
-      <div className="phone-screen-grid relative flex h-full flex-col overflow-hidden rounded-[31px] ring-1 ring-black">
+      <div className="phone-screen-grid relative flex h-full flex-col overflow-hidden rounded-[24px] ring-1 ring-black/10">
         {/* status bar */}
         <div className="mono flex h-7 shrink-0 items-center justify-between px-5 text-[9.5px] font-semibold text-fg-2">
-          <span>9:41</span>
+          <span>{d?.platform === "ios" ? "iOS" : "Android"}</span>
           <span className={cn("absolute left-1/2 top-1.5 h-[18px] -translate-x-1/2 rounded-full bg-black", isIos ? "w-[70px]" : "w-2.5")} />
           <span className="flex items-center gap-1">
             {wb.recording && <span className="h-1.5 w-1.5 animate-rec-pulse rounded-full bg-rec" />}
-            5G
+            {d?.online ? "Ready" : "Offline"}
           </span>
         </div>
 
@@ -123,7 +123,7 @@ function DeviceStage({ wb }: { wb: Workbench }) {
   const d = wb.selectedDevice;
   const isAndroid = d?.platform === "android";
   return (
-    <div className="flex min-h-0 w-[340px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-surface/60 p-3.5">
+      <div className="device-stage flex min-h-0 shrink-0 flex-col gap-4 overflow-y-auto">
       {/* device identity */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -179,8 +179,9 @@ function DeviceStage({ wb }: { wb: Workbench }) {
             value={wb.deeplinkUrl}
             onChange={(e) => wb.setDeeplinkUrl(e.target.value)}
             placeholder="myapp://path?query"
+            aria-label="Deep link URL"
           />
-          <Button type="submit" variant="primary" size="icon" icon={Send} disabled={!d} className="h-8 w-8" />
+          <Button type="submit" variant="primary" size="icon" icon={Send} disabled={!d} className="h-8 w-8" aria-label="Send deep link" />
         </form>
         <div className="mt-2 flex flex-wrap gap-1">
           {wb.recentDeeplinks.slice(0, 4).map((u) => (
@@ -237,7 +238,7 @@ function StageAction({
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled}
+      disabled={disabled || busy}
       className={cn(
         "flex h-14 flex-col items-center justify-center gap-1 rounded-lg border text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
         active
@@ -272,8 +273,8 @@ function TimelineTab({ wb }: { wb: Workbench }) {
     return (
       <EmptyState
         icon={Circle}
-        title="Flight Recorder is idle"
-        body="Start a session to capture every action, log burst, crash and network event on one synchronized timeline — then attach it to your PoC bundle."
+        title="Your next reproduction starts here"
+        body="Start a session, trigger the issue, then capture logs and traffic. Keep the evidence together on one timeline."
         action={
           <Button variant="rec" icon={Circle} onClick={wb.toggleRecording} kbd="⌘⇧R">
             Start recording
@@ -551,12 +552,27 @@ function InspectorDock({ wb }: { wb: Workbench }) {
     { id: "capabilities", label: "Capabilities", icon: ShieldCheck },
   ];
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex h-10 shrink-0 items-end gap-0.5 border-b border-line bg-surface px-2">
+    <div className="inspector-panel flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
+      <div role="tablist" aria-label="Device inspector" className="inspector-tabs flex h-12 shrink-0 items-end gap-0.5 border-b border-line bg-surface px-2">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
+            role="tab"
+            id={`inspector-tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls="inspector-content"
+            tabIndex={tab === t.id ? 0 : -1}
+            onKeyDown={(e) => {
+              const index = tabs.findIndex((item) => item.id === t.id);
+              const next = e.key === "ArrowRight" ? (index + 1) % tabs.length
+                : e.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
+                : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : -1;
+              if (next < 0) return;
+              e.preventDefault();
+              setTab(tabs[next].id);
+              document.getElementById(`inspector-tab-${tabs[next].id}`)?.focus();
+            }}
             onClick={() => setTab(t.id)}
             className={cn(
               "relative flex h-9 items-center gap-1.5 px-3 text-[12.5px] font-medium transition-colors",
@@ -574,7 +590,7 @@ function InspectorDock({ wb }: { wb: Workbench }) {
           </button>
         ))}
       </div>
-      <div className="min-h-0 flex-1 overflow-auto bg-bg">
+      <div id="inspector-content" role="tabpanel" tabIndex={0} aria-labelledby={`inspector-tab-${tab}`} className="min-h-0 flex-1 overflow-auto bg-surface">
         {tab === "timeline" && <TimelineTab wb={wb} />}
         {tab === "console" && <ConsoleTab wb={wb} />}
         {tab === "network" && <NetworkTab wb={wb} />}
@@ -586,11 +602,22 @@ function InspectorDock({ wb }: { wb: Workbench }) {
 
 export function WorkbenchView({ wb }: { wb: Workbench }) {
   return (
-    <div className="flex h-full min-h-0">
-      <DeviceStage wb={wb} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <StatsStrip wb={wb} />
-        <InspectorDock wb={wb} />
+    <div className="workbench-page flex min-h-full flex-col">
+      <div className="workspace-heading flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-accent">Device workspace</p>
+          <h1 className="text-[28px] font-semibold leading-tight tracking-[-.035em]">Workbench</h1>
+          <p className="mt-2 text-[13px] text-muted">One device. Every signal. A reproducible result.</p>
+        </div>
+        <Button variant="secondary" icon={FileArchive} onClick={() => wb.setView("repro")}>Build PoC bundle</Button>
+      </div>
+      <div className="workbench-layout flex min-h-0 flex-1">
+        <DeviceStage wb={wb} />
+        <div className="workbench-inspector flex min-w-0 flex-1 flex-col">
+          <StatsStrip wb={wb} />
+          <InspectorDock wb={wb} />
+          <div className="mt-4 flex items-center gap-2 text-[11px] leading-relaxed text-muted"><ShieldCheck className="h-3.5 w-3.5 shrink-0" />{wb.realisticMode ? "Realistic mode · no mocks or proxy tampering configured." : "Chaos mode · injected conditions are included in your evidence."}</div>
+        </div>
       </div>
     </div>
   );
@@ -605,18 +632,13 @@ function StatsStrip({ wb }: { wb: Workbench }) {
     { label: "TLS pinned", value: wb.stats.pinned, tone: wb.stats.pinned ? "text-violet" : undefined },
   ];
   return (
-    <div className="flex shrink-0 items-stretch divide-x divide-line border-b border-line bg-surface">
+    <div className="stats-strip shrink-0">
       {items.map((it) => (
-        <div key={it.label} className="flex-1 px-4 py-2.5">
-          <p className="label text-[10px]">{it.label}</p>
-          <p className={cn("mono mt-0.5 text-[16px] font-semibold text-fg", it.tone)}>{it.value}</p>
+        <div key={it.label} className="stat-card">
+          <p className="text-[11px] text-muted">{it.label}</p>
+          <p className={cn("mono mt-2 text-[22px] font-medium tracking-tight text-fg", it.tone)}>{it.value}</p>
         </div>
       ))}
-      <div className="flex items-center px-3">
-        <Button variant="primary" icon={FileArchive} onClick={() => wb.setView("repro")}>
-          Build PoC
-        </Button>
-      </div>
     </div>
   );
 }

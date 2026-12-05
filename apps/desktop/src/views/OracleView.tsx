@@ -47,39 +47,49 @@ export function OracleView({ wb }: { wb: Workbench }) {
   useEffect(() => {
     void listRecipeTemplates().then((list) => {
       if (list.length > 0) setTemplates(list);
-    });
-  }, []);
+    }).catch((err) => wb.notify("warn", `Using built-in recipes: ${String(err)}`));
+  }, [wb.notify]);
 
   const runOracle = async () => {
-    const report = await evaluateOracle(
-      {
-        realistic_poc: wb.realisticMode,
-        network_mock_active: !wb.realisticMode,
-        proxy_tampering_active: false,
-        logs: wb.logs,
-        traffic: wb.trafficEvents,
-      },
-      [
-        { kind: "no_crashes" },
-        { kind: "no_http_5xx" },
-        { kind: "max_latency_ms", max_ms: maxLatencyMs, url_contains: null },
-        { kind: "realistic_poc_integrity" },
-      ],
-    );
-    setOracleReport(report);
-    wb.notify(
-      report.passed ? "success" : "warn",
-      `Oracle verdict: ${report.passed ? "PASS" : "FAIL"} (${report.passed_count}/${report.results.length} passed)`,
-    );
+    try {
+      const report = await evaluateOracle(
+        {
+          realistic_poc: wb.realisticMode,
+          network_mock_active: !wb.realisticMode,
+          proxy_tampering_active: false,
+          logs: wb.logs,
+          traffic: wb.trafficEvents,
+        },
+        [
+          { kind: "no_crashes" },
+          { kind: "no_http_5xx" },
+          { kind: "max_latency_ms", max_ms: maxLatencyMs, url_contains: null },
+          { kind: "realistic_poc_integrity" },
+        ],
+      );
+      setOracleReport(report);
+      wb.notify(
+        report.passed ? "success" : "warn",
+        `Oracle verdict: ${report.passed ? "PASS" : "FAIL"} (${report.passed_count}/${report.results.length} passed)`,
+      );
+    } catch (err) {
+      setOracleReport(null);
+      wb.notify("danger", `Oracle evaluation failed: ${String(err)}`);
+    }
   };
 
   const runA11y = async () => {
-    const report = await auditAccessibility(SAMPLE_UI_NODES);
-    setA11yReport(report);
-    wb.notify(
-      report.passed ? "success" : "warn",
-      `Accessibility audit: ${report.error_count} error(s), ${report.warning_count} warning(s) across ${report.total_nodes} nodes`,
-    );
+    try {
+      const report = await auditAccessibility(SAMPLE_UI_NODES);
+      setA11yReport(report);
+      wb.notify(
+        report.passed ? "success" : "warn",
+        `Accessibility audit: ${report.error_count} error(s), ${report.warning_count} warning(s) across ${report.total_nodes} nodes`,
+      );
+    } catch (err) {
+      setA11yReport(null);
+      wb.notify("danger", `Accessibility audit failed: ${String(err)}`);
+    }
   };
 
   const runValidateRecipe = async () => {
@@ -236,17 +246,17 @@ export function OracleView({ wb }: { wb: Workbench }) {
       {tab === "a11y" && (
         <Panel
           title="Deterministic Accessibility Audit"
-          subtitle="Checks WCAG 2.2 / Apple HIG / Material 3 rules (missing labels, touch targets < 44dp, duplicate IDs)"
+          subtitle="Sample LoginScreen nodes · not a live device scan. Checks missing labels, small touch targets and duplicate IDs."
           icon={Accessibility}
           actions={
             <Button variant="primary" size="sm" icon={Play} onClick={() => void runA11y()}>
-              Audit LoginScreen ({SAMPLE_UI_NODES.length} nodes)
+              Audit sample ({SAMPLE_UI_NODES.length} nodes)
             </Button>
           }
         >
           {!a11yReport ? (
             <p className="rounded-md border border-dashed border-line px-4 py-6 text-center text-[12px] text-muted">
-              Click <span className="font-medium text-fg">Audit LoginScreen</span> to inspect clickable nodes for accessibility regressions.
+              Click <span className="font-medium text-fg">Audit sample</span> to inspect the bundled example nodes for accessibility regressions.
             </p>
           ) : (
             <div className="space-y-3">
@@ -286,13 +296,14 @@ export function OracleView({ wb }: { wb: Workbench }) {
       )}
 
       {tab === "recipes" && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[280px_minmax(0,1fr)]">
           <Panel title="Starter templates" icon={ScrollText} bodyClassName="space-y-2 p-2.5">
             {templates.map((tpl) => (
               <button
                 key={tpl.name}
                 type="button"
                 onClick={() => pickTemplate(tpl.name)}
+                aria-pressed={selectedTemplate === tpl.name}
                 className={cn(
                   "w-full rounded-md border p-3 text-left transition-colors",
                   selectedTemplate === tpl.name
