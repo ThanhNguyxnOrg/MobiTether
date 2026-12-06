@@ -41,3 +41,29 @@
 - build(deps-dev): bump typescript from 5.9.3 to 7.0.2 in /apps/desktop (#6) ([631388e](https://github.com/ThanhNguyxnOrg/MobiTether/commit/631388ea5a58a52c74405ece0be0de1159eb6238))
 - chore: sync centrally managed CODEOWNERS ([27a1506](https://github.com/ThanhNguyxnOrg/MobiTether/commit/27a1506708d8ea7f56d4f292fdbf9f9c86a5cf07))
 
+## [0.2.0] - 2026-12-05
+
+### Other changes
+
+- Fix tag release builds and track Cargo lockfiles ([5d5e505](https://github.com/ThanhNguyxnOrg/MobiTether/commit/5d5e5053b7914992396add41b220f18d67b8b22d))
+- Redesign the desktop workbench and harden evidence exports ([5c7278c](https://github.com/ThanhNguyxnOrg/MobiTether/commit/5c7278c904d046729971722acf31c885e773bcd8))
+- Redact OAuth client secrets in captured evidence ([78e07fa](https://github.com/ThanhNguyxnOrg/MobiTether/commit/78e07fa2ac2ecbb1380248ac2361a89bfeec4d78))
+- Mask complete credential values while preserving report delimiters ([340a219](https://github.com/ThanhNguyxnOrg/MobiTether/commit/340a2197e773986a4bd3bfb2e3e1844dbd3f2cbc))
+- Keep masked numeric JSON values parseable ([d4b5500](https://github.com/ThanhNguyxnOrg/MobiTether/commit/d4b5500d0364cfb3f4530da39eecdf09cf47d6f5))
+- Preserve partially completed reproduction evidence in exports ([ecdbac7](https://github.com/ThanhNguyxnOrg/MobiTether/commit/ecdbac78d68a6a28846dffe599897fb3395f7723))
+- Keep workspace navigation scrollable on short screens ([da5d547](https://github.com/ThanhNguyxnOrg/MobiTether/commit/da5d54738292661ed964e1dd62d25a0b07950822))
+- Distinguish browser report drafts from real ZIP exports ([a78b2cd](https://github.com/ThanhNguyxnOrg/MobiTether/commit/a78b2cd33df0a754c22ccac0912186c14d61d9d3))
+- Separate raw credential redaction from Markdown rendering ([01c3f08](https://github.com/ThanhNguyxnOrg/MobiTether/commit/01c3f08a47459860fb84a216a7742499b28970e7))
+- Redact structured log messages without corrupting JSON escapes ([38c38e5](https://github.com/ThanhNguyxnOrg/MobiTether/commit/38c38e5b68644cdc4c835258fb3b54d6c3e10169))
+- Mask report credentials before escaping prose formatting ([c6f2ce0](https://github.com/ThanhNguyxnOrg/MobiTether/commit/c6f2ce0d4bde43d326492efe49071e06f2d2ff02))
+- Preserve JSON evidence verbatim outside masked credential spans ([45d3281](https://github.com/ThanhNguyxnOrg/MobiTether/commit/45d3281a13f3e741cd9328b41c58b0cc821881cd))
+- Label browser command-palette report previews accurately ([ae8f574](https://github.com/ThanhNguyxnOrg/MobiTether/commit/ae8f574663a6de7356cedaa13d1fc8feea1cd7fd))
+- Scrub credential prefixes before masked inline headers ([c9e126e](https://github.com/ThanhNguyxnOrg/MobiTether/commit/c9e126edda90966c9e749dcaeb70c3d1904195de))
+- Keep multi-line reproduction steps inside their timeline cells ([c444a25](https://github.com/ThanhNguyxnOrg/MobiTether/commit/c444a2513d1ac6e545f00aaf0fef3cf2370ff74f))
+- Render timeline cells without Markdown escape ambiguity ([d13e944](https://github.com/ThanhNguyxnOrg/MobiTether/commit/d13e9442e9b7b42b6432029186c28f6c0b92b4a2))
+- Keep narrow-screen controls and workspace navigation reachable ([e293894](https://github.com/ThanhNguyxnOrg/MobiTether/commit/e2938940db1a040f7cf8ca75962829858c854d75))
+- Keep command wildcards literal in rendered timeline steps ([61cf8b6](https://github.com/ThanhNguyxnOrg/MobiTether/commit/61cf8b6e1e98c1b1243af1da72ef9c66e494d1f1))
+- Keep credential fixture values out of assertion diagnostics ([6de6f3d](https://github.com/ThanhNguyxnOrg/MobiTether/commit/6de6f3df6500d4d7301433aaeb727634006e3022))
+- docs: refresh README demo for the redesigned workbench ([223ea0c](https://github.com/ThanhNguyxnOrg/MobiTether/commit/223ea0c9d75c96887e23a78d7500b93c6cec0e4a))
+- docs: show the Workbench preview at the top of the README ([d93e902](https://github.com/ThanhNguyxnOrg/MobiTether/commit/d93e9026db67a851393c3e758a8ef3cf13843ed7))
+
