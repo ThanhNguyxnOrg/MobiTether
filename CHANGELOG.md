@@ -67,3 +67,11 @@
 - docs: refresh README demo for the redesigned workbench ([223ea0c](https://github.com/ThanhNguyxnOrg/MobiTether/commit/223ea0c9d75c96887e23a78d7500b93c6cec0e4a))
 - docs: show the Workbench preview at the top of the README ([d93e902](https://github.com/ThanhNguyxnOrg/MobiTether/commit/d93e9026db67a851393c3e758a8ef3cf13843ed7))
 
+## [0.2.1] - 2026-12-07
+
+### Bug Fixes and Performance
+
+- fail closed on incomplete oracle evidence and clarify MCP contracts ([2a08bc4](https://github.com/ThanhNguyxnOrg/MobiTether/commit/2a08bc47fb96fe9ee3669f863c6b2bba0ad48456))
+- align desktop oracle verdicts and tighten CI and evidence documentation ([568a600](https://github.com/ThanhNguyxnOrg/MobiTether/commit/568a6004b77000a7bae75efe2c984d93adc7d740))
+- align TrafficUrlSeen matching, inconclusive UI, null MCP logs, and CI docs ([122a69d](https://github.com/ThanhNguyxnOrg/MobiTether/commit/122a69d3c9ecfd17792b9a61569207894b207b70))
+
