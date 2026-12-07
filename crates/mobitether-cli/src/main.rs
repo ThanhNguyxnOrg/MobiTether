@@ -132,6 +132,9 @@ enum OracleAction {
     Check {
         #[arg(long, default_value = ".mobitether/network/events.jsonl")]
         events: PathBuf,
+        /// Optional captured log JSON array (for example, output of logs --json).
+        #[arg(long)]
+        logs: Option<PathBuf>,
         #[arg(long, default_value_t = 2000)]
         max_latency_ms: u64,
         #[arg(long, default_value_t = true)]
@@ -532,17 +535,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Commands::Oracle { action } => match action {
             OracleAction::Check {
                 events,
+                logs,
                 max_latency_ms,
                 realistic_poc,
                 json,
             } => {
-                let traffic = mobitether_network::read_traffic_events(&events, 500)
-                    .unwrap_or_default();
+                let traffic = mobitether_network::read_traffic_events_strict(&events, 500)?;
+                let logs = match logs {
+                    Some(path) => serde_json::from_reader(std::fs::File::open(path)?)?,
+                    None => Vec::new(),
+                };
                 let input = mobitether_oracle::OracleSessionInput {
                     realistic_poc,
                     network_mock_active: !realistic_poc,
                     proxy_tampering_active: false,
-                    logs: Vec::new(),
+                    logs,
                     traffic,
                 };
                 let mut assertions = vec![
@@ -561,19 +568,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     println!("{}", serde_json::to_string_pretty(&report)?);
                 } else {
                     println!(
-                        "Oracle Verdict: {} ({} passed, {} failed)",
-                        if report.passed { "PASS" } else { "FAIL" },
+                        "Oracle Verdict: {} ({} passed, {} failed, {} inconclusive)",
+                        report.status.as_str(),
                         report.passed_count,
-                        report.failed_count
+                        report.failed_count,
+                        report.inconclusive_count
                     );
                     for r in &report.results {
                         println!(
                             "  [{}] {} — {}",
-                            if r.passed { "PASS" } else { "FAIL" },
+                            r.status.as_str(),
                             r.label,
                             r.detail
                         );
                     }
+                }
+                if !report.passed {
+                    return Err(format!("Oracle verdict: {}", report.status.as_str()).into());
                 }
             }
             OracleAction::AuditA11y { ui_tree, json } => {

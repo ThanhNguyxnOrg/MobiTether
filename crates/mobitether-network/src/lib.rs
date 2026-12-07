@@ -1,3 +1,5 @@
+use std::collections::VecDeque;
+use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::Stdio;
 
@@ -122,19 +124,48 @@ pub fn write_rules(rules_path: &Path, rules: &[NetworkRule]) -> Result<()> {
 
 /// Reads captured traffic events from a JSONL log emitted by the mitmproxy sidecar.
 pub fn read_traffic_events(events_path: &Path, limit: usize) -> Result<Vec<TrafficEvent>> {
-    if !events_path.is_file() {
+    read_events(events_path, limit, false)
+}
+
+/// For verdicts, reject malformed evidence rather than silently ignoring it.
+pub fn read_traffic_events_strict(events_path: &Path, limit: usize) -> Result<Vec<TrafficEvent>> {
+    read_events(events_path, limit, true)
+}
+
+fn read_events(events_path: &Path, limit: usize, strict: bool) -> Result<Vec<TrafficEvent>> {
+    if limit == 0 {
         return Ok(Vec::new());
     }
-    let raw = std::fs::read_to_string(events_path)?;
-    let mut events: Vec<TrafficEvent> = raw
-        .lines()
-        .filter(|l| !l.trim().is_empty())
-        .filter_map(|l| serde_json::from_str::<TrafficEvent>(l).ok())
-        .collect();
-    if events.len() > limit {
-        events = events.split_off(events.len() - limit);
+    match std::fs::metadata(events_path) {
+        Ok(metadata) if !metadata.is_file() => {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "traffic evidence must be a regular file",
+            ).into());
+        }
+        Ok(_) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(err) => return Err(err.into()),
     }
-    Ok(events)
+    let reader = BufReader::new(std::fs::File::open(events_path)?);
+    let mut events = VecDeque::new();
+    for line in reader.lines() {
+        let line = line?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        match serde_json::from_str::<TrafficEvent>(&line) {
+            Ok(event) => {
+                if events.len() == limit {
+                    events.pop_front();
+                }
+                events.push_back(event);
+            }
+            Err(err) if strict => return Err(err.into()),
+            Err(_) => {}
+        }
+    }
+    Ok(events.into_iter().collect())
 }
 
 /// Converts captured `TrafficEvent`s into a standards-compliant HAR 1.2 JSON file
@@ -246,6 +277,12 @@ mod tests {
         let events = read_traffic_events(&events_file, 50).unwrap();
         assert_eq!(events.len(), 2);
         assert!(events[1].tls_pinned);
+        let latest = read_traffic_events_strict(&events_file, 1).unwrap();
+        assert_eq!(latest, vec![events[1].clone()]);
+        assert!(read_traffic_events(&events_file, 0).unwrap().is_empty());
+        std::fs::write(&events_file, format!("{jsonl}invalid JSON\n")).unwrap();
+        assert!(read_traffic_events_strict(&events_file, 50).is_err());
+        assert_eq!(read_traffic_events(&events_file, 50).unwrap(), events);
 
         let count = export_har(&events, &har_file, true).unwrap();
         assert_eq!(count, 2);
