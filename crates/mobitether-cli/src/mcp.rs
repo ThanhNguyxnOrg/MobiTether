@@ -500,8 +500,10 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
             let traffic = mobitether_network::read_traffic_events_strict(&events_path, 500)
                 .map_err(|e| e.to_string())?;
             let logs = match args.get("logs") {
-                Some(value) => serde_json::from_value(value.clone()).map_err(|e| e.to_string())?,
-                None => Vec::new(),
+                Some(value) if !value.is_null() => {
+                    serde_json::from_value(value.clone()).map_err(|e| e.to_string())?
+                }
+                _ => Vec::new(),
             };
             let realistic_poc = args["realistic_poc"].as_bool().unwrap_or(true);
             let network_mock_active = args["network_mock_active"].as_bool().unwrap_or(!realistic_poc);

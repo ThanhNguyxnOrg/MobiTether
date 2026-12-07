@@ -212,12 +212,14 @@ export function OracleView({ wb }: { wb: Workbench }) {
                   <span className="flex items-center gap-2 text-[12.5px] font-semibold text-fg">
                     {oracleReport.passed ? (
                       <CheckCircle2 className="h-4 w-4 text-success" />
+                    ) : oracleReport.status === "inconclusive" ? (
+                      <TriangleAlert className="h-4 w-4 text-warn" />
                     ) : (
                       <XCircle className="h-4 w-4 text-danger" />
                     )}
                     Verdict: {oracleReport.status === "pass" ? "ALL CHECKS PASSED" : oracleReport.status === "inconclusive" ? "INSUFFICIENT EVIDENCE" : "ASSERTION FAILURE"}
                   </span>
-                  <Badge tone={oracleReport.passed ? "success" : "danger"}>
+                  <Badge tone={oracleReport.passed ? "success" : oracleReport.status === "inconclusive" ? "warn" : "danger"}>
                     {oracleReport.passed_count} passed · {oracleReport.failed_count} failed · {oracleReport.inconclusive_count} inconclusive
                   </Badge>
                 </div>
@@ -226,6 +228,8 @@ export function OracleView({ wb }: { wb: Workbench }) {
                     <div key={i} className="flex items-start gap-3 px-3.5 py-2.5">
                       {r.passed ? (
                         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                      ) : r.status === "inconclusive" ? (
+                        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
                       ) : (
                         <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
                       )}

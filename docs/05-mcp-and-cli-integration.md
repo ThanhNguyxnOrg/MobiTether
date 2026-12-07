@@ -85,8 +85,9 @@ mobitether recipe init --template auth-poc-realistic --out ./auth-poc.recipe.jso
 # Validate recipe structure & guard against Chaos tampering in Realistic PoC recipes
 mobitether recipe validate --file ./auth-poc.recipe.json --json
 
-# Run deterministic Oracle checks over captured network traffic
-mobitether oracle check --events .mobitether/network/events.jsonl --max-latency-ms 1500 --json
+# Capture recent device logs and run deterministic Oracle checks over captured evidence
+mobitether logs --device-id emulator-5554 --json > logs.json
+mobitether oracle check --events .mobitether/network/events.jsonl --logs logs.json --max-latency-ms 1500 --json
 ```
 
 ### Oracle evidence and exit status

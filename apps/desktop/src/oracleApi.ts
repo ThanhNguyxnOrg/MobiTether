@@ -118,9 +118,9 @@ export async function evaluateOracle(
       }
       case "traffic_url_seen": {
         const label = "Traffic observed";
-        if (!http.length) return result(label, "inconclusive", "No completed HTTP responses.");
-        const found = http.some((t) => contains(t.url, a.url_contains) && (a.expected_status == null || a.expected_status === t.status));
-        return result(label, verdict(found), found ? "Matching HTTP response observed." : "No matching HTTP response observed.");
+        if (!input.traffic.length) return result(label, "inconclusive", "No captured traffic.");
+        const found = input.traffic.some((t) => contains(t.url, a.url_contains) && (a.expected_status == null || a.expected_status === t.status));
+        return result(label, verdict(found), found ? "Matching traffic observed." : "No matching traffic observed.");
       }
       case "realistic_poc_integrity": {
         const label = "Realistic PoC Integrity (No Mock / No Tampering)";

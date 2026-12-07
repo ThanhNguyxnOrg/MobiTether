@@ -121,10 +121,11 @@ pub fn evaluate_oracle(
             | OracleAssertion::LogNotContains { .. } if input.logs.is_empty() => {
                 Some("No captured logs; cannot evaluate this assertion.")
             }
-            OracleAssertion::NoHttp5xx | OracleAssertion::TrafficUrlSeen { .. }
-                if !input.traffic.iter().any(http) =>
-            {
+            OracleAssertion::NoHttp5xx if !input.traffic.iter().any(http) => {
                 Some("No completed HTTP responses; cannot evaluate this assertion.")
+            }
+            OracleAssertion::TrafficUrlSeen { .. } if input.traffic.is_empty() => {
+                Some("No captured traffic; cannot evaluate this assertion.")
             }
             OracleAssertion::MaxLatencyMs { url_contains, .. }
                 if !input.traffic.iter().any(|t| {
@@ -307,7 +308,7 @@ pub fn evaluate_oracle(
             } => {
                 let needle = url_contains.to_lowercase();
                 let found = input.traffic.iter().find(|t| {
-                    http(t) && t.url.to_lowercase().contains(&needle)
+                    t.url.to_lowercase().contains(&needle)
                         && expected_status.map(|s| t.status == s).unwrap_or(true)
                 });
                 let passed = found.is_some();
@@ -752,6 +753,22 @@ mod tests {
         assert_eq!(report.status, OracleVerdict::Fail);
         assert_eq!(report.failed_count, 1);
         assert_eq!(report.inconclusive_count, 3);
+        let seen_dropped = evaluate_oracle(
+            &input,
+            &[OracleAssertion::TrafficUrlSeen {
+                url_contains: "/api".into(),
+                expected_status: None,
+            }],
+        );
+        assert_eq!(seen_dropped.status, OracleVerdict::Pass);
+        let seen_with_status = evaluate_oracle(
+            &input,
+            &[OracleAssertion::TrafficUrlSeen {
+                url_contains: "/api".into(),
+                expected_status: Some(200),
+            }],
+        );
+        assert_eq!(seen_with_status.status, OracleVerdict::Fail);
         input.traffic[0].status = 200;
         input.traffic[0].kind = "http".into();
         input.traffic[0].chaos_applied = None;
