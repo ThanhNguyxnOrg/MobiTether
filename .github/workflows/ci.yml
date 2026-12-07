@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   rust-core:
     name: Rust Core, CLI & Oracle (${{ matrix.os }})
@@ -47,7 +50,7 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
-      - run: pnpm --dir apps/desktop install
+      - run: pnpm --dir apps/desktop install --frozen-lockfile
       - run: pnpm --dir apps/desktop build
 
   tauri-backend:
@@ -64,6 +67,6 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
-      - run: pnpm --dir apps/desktop install
+      - run: pnpm --dir apps/desktop install --frozen-lockfile
       - run: pnpm --dir apps/desktop build
       - run: cargo check --locked --manifest-path apps/desktop/src-tauri/Cargo.toml

@@ -225,7 +225,7 @@ async fn run_recipe(
                 }
             }
             mobitether_oracle::RecipeStep::CaptureTraffic { limit } => {
-                match mobitether_network::read_traffic_events(
+                match mobitether_network::read_traffic_events_strict(
                     &PathBuf::from(".mobitether/network/events.jsonl"),
                     *limit,
                 ) {

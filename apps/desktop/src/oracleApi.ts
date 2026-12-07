@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   A11yAuditReport,
   A11yIssue,
+  AssertionOutcome,
+  OracleVerdict,
   OracleAssertion,
   OracleReport,
   OracleSessionInput,
@@ -80,59 +82,61 @@ export async function evaluateOracle(
   if (isTauriRuntime()) {
     return invoke<OracleReport>("evaluate_oracle", { input, assertions });
   }
-  const results = assertions.map((a) => {
+  const http = input.traffic.filter((t) => t.status >= 100 && t.status < 600);
+  const observedChaos = input.traffic.some((t) => t.mocked || t.chaos_applied != null || t.kind === "chaos_dropped");
+  const results: AssertionOutcome[] = assertions.map((a) => {
+    const result = (label: string, status: OracleVerdict, detail: string): AssertionOutcome =>
+      ({ assertion: a, label, status, passed: status === "pass", detail });
+    const verdict = (ok: boolean): OracleVerdict => ok ? "pass" : "fail";
+    const contains = (haystack: string, needle: string) => haystack.toLowerCase().includes(needle.toLowerCase());
     switch (a.kind) {
       case "no_crashes": {
+        const label = "No Fatal Crashes / ANRs";
+        if (!input.logs.length) return result(label, "inconclusive", "No captured logs.");
         const crashes = input.logs.filter((l) => l.is_crash);
-        return {
-          assertion: a,
-          label: "No Fatal Crashes / ANRs",
-          passed: crashes.length === 0,
-          detail: crashes.length === 0
-            ? `0 crashes detected across ${input.logs.length} log lines.`
-            : `${crashes.length} crash(es) detected — first: [${crashes[0].tag}] ${crashes[0].message.slice(0, 110)}`,
-        };
+        return result(label, verdict(!crashes.length), `${crashes.length} crash(es) across ${input.logs.length} log lines.`);
       }
       case "no_http_5xx": {
-        const bad = input.traffic.filter((t) => t.status >= 500 && t.status < 600);
-        return {
-          assertion: a,
-          label: "No HTTP 5xx Server Errors",
-          passed: bad.length === 0,
-          detail: bad.length === 0
-            ? `0 HTTP 5xx responses across ${input.traffic.length} requests.`
-            : `${bad.length} HTTP 5xx response(s) — first: ${bad[0].method} ${bad[0].url} (${bad[0].status})`,
-        };
+        const label = "No HTTP 5xx Server Errors";
+        if (!http.length) return result(label, "inconclusive", "No completed HTTP responses.");
+        const bad = http.filter((t) => t.status >= 500);
+        return result(label, verdict(!bad.length), `${bad.length} HTTP 5xx responses across ${http.length} completed responses.`);
       }
       case "max_latency_ms": {
-        const slow = input.traffic.filter((t) => t.duration_ms > a.max_ms);
-        const peak = Math.max(0, ...input.traffic.map((t) => t.duration_ms));
-        return {
-          assertion: a,
-          label: `Latency ≤ ${a.max_ms} ms`,
-          passed: slow.length === 0,
-          detail: slow.length === 0
-            ? `All ${input.traffic.length} request(s) stayed within ${a.max_ms} ms (peak: ${peak} ms).`
-            : `${slow.length} request(s) exceeded ${a.max_ms} ms — slowest: ${slow[0].url} (${slow[0].duration_ms} ms).`,
-        };
+        const label = `Latency ≤ ${a.max_ms} ms`;
+        const matching = http.filter((t) => a.url_contains == null || contains(t.url, a.url_contains));
+        if (!matching.length) return result(label, "inconclusive", "No matching completed HTTP responses.");
+        const peak = matching.reduce((max, t) => Math.max(max, t.duration_ms), 0);
+        return result(label, verdict(peak <= a.max_ms), `Peak ${peak} ms across ${matching.length} responses.`);
+      }
+      case "log_contains":
+      case "log_not_contains": {
+        const label = a.kind === "log_contains" ? "Log contains" : "Log excludes";
+        if (!input.logs.length) return result(label, "inconclusive", "No captured logs.");
+        const found = input.logs.some((l) => contains(l.tag, a.pattern) || contains(l.message, a.pattern));
+        return result(label, verdict(a.kind === "log_contains" ? found : !found), found ? "Matching log observed." : "No matching log observed.");
+      }
+      case "traffic_url_seen": {
+        const label = "Traffic observed";
+        if (!http.length) return result(label, "inconclusive", "No completed HTTP responses.");
+        const found = http.some((t) => contains(t.url, a.url_contains) && (a.expected_status == null || a.expected_status === t.status));
+        return result(label, verdict(found), found ? "Matching HTTP response observed." : "No matching HTTP response observed.");
       }
       case "realistic_poc_integrity": {
-        const ok = input.realistic_poc && !input.network_mock_active && !input.proxy_tampering_active;
-        return {
-          assertion: a,
-          label: "Realistic PoC Integrity (No Mock / No Tampering)",
-          passed: ok,
-          detail: ok
-            ? "Verified Realistic PoC conditions: Network Mock OFF, Proxy Tampering OFF."
-            : "Chaos or network mock is active — not clean Realistic PoC.",
-        };
+        const label = "Realistic PoC Integrity (No Mock / No Tampering)";
+        if (!input.realistic_poc || input.network_mock_active || input.proxy_tampering_active || observedChaos) {
+          return result(label, "fail", "Declared or observed chaos/mock/tampering is not clean Realistic PoC.");
+        }
+        if (!input.traffic.length) return result(label, "inconclusive", "No captured traffic; clean flags alone are not evidence.");
+        return result(label, "pass", "No mock/chaos observed in supplied traffic; not a full-session attestation.");
       }
-      default:
-        return { assertion: a, label: a.kind, passed: true, detail: "Evaluated in preview." };
     }
   });
-  const passed_count = results.filter((r) => r.passed).length;
-  return { passed: passed_count === results.length, passed_count, failed_count: results.length - passed_count, results };
+  const passed_count = results.filter((r) => r.status === "pass").length;
+  const failed_count = results.filter((r) => r.status === "fail").length;
+  const inconclusive_count = results.length - passed_count - failed_count;
+  const status: OracleVerdict = failed_count ? "fail" : inconclusive_count || !results.length ? "inconclusive" : "pass";
+  return { passed: status === "pass", status, passed_count, failed_count, inconclusive_count, results };
 }
 
 export async function auditAccessibility(nodes: UiNode[]): Promise<A11yAuditReport> {

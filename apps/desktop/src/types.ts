@@ -127,17 +127,22 @@ export interface OracleSessionInput {
   traffic: TrafficEvent[];
 }
 
+export type OracleVerdict = "pass" | "fail" | "inconclusive";
+
 export interface AssertionOutcome {
   assertion: OracleAssertion;
   label: string;
   passed: boolean;
+  status: OracleVerdict;
   detail: string;
 }
 
 export interface OracleReport {
   passed: boolean;
+  status: OracleVerdict;
   passed_count: number;
   failed_count: number;
+  inconclusive_count: number;
   results: AssertionOutcome[];
 }
 

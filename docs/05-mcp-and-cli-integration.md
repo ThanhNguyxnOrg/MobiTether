@@ -88,3 +88,30 @@ mobitether recipe validate --file ./auth-poc.recipe.json --json
 # Run deterministic Oracle checks over captured network traffic
 mobitether oracle check --events .mobitether/network/events.jsonl --max-latency-ms 1500 --json
 ```
+
+### Oracle evidence and exit status
+
+Supply captured logs as a JSON array (`mobitether logs --device-id <id> --json`) via `--logs logs.json` when checking for crashes, and captured traffic via `--events`. MCP accepts a `logs` array in `run_oracle_checks`.
+
+Oracle reports expose `status` (`pass`, `fail`, `inconclusive`) and an `inconclusive_count`; the existing `passed` flag is true only if all assertions pass. A missing observation (including unmatched latency filters) is inconclusive, not a pass. An observed failure takes precedence. CLI `oracle check` exits nonzero on fail, inconclusive, or evidence read/parse errors. Verdict checks reject malformed JSONL rather than dropping records. The CLI/MCP currently evaluate the latest 500 events; results describe supplied evidence, not the entire session. Clean flags and absence of observed chaos do not prove full-session provenance.
+
+### MCP trust metadata
+
+The [MCP annotations guidance](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/) treats annotations as descriptive hints, not access controls. All twelve tools declare the four hints conservatively:
+
+| Tool | Rationale |
+|---|---|
+| doctor | Local toolchain probes; no intended application mutation. |
+| list_devices | Discovery; may contact a caller-supplied remote endpoint. |
+| evaluate_capabilities | Local capability computation and probes. |
+| open_deeplink | Changes device/application state and may trigger external actions. |
+| read_android_logs | Reads device data; device is outside the local process. |
+| take_screenshot | Captures device data and can overwrite a file. |
+| export_poc_bundle | Reads attachments and can overwrite an existing output ZIP. |
+| apply_chaos_preset | Replaces rules, changing subsequent proxy behavior. |
+| read_network_events | Reads local capture data. |
+| run_oracle_checks | Evaluates local/provided evidence without intended writes. |
+| audit_accessibility | Computes a report from provided nodes. |
+| validate_recipe | Parses/validates supplied JSON without execution. |
+
+No mutation is advertised as idempotent. Annotation changes do not sandbox caller-selected files, authorize remote endpoints, or make device operations safe. Generated evidence redaction does not sanitize arbitrary attached files, screenshots or recordings; review them before sharing. Remaining trust-boundary work is tracked in #15.
