@@ -70,7 +70,7 @@ export function OracleView({ wb }: { wb: Workbench }) {
       setOracleReport(report);
       wb.notify(
         report.passed ? "success" : "warn",
-        `Oracle verdict: ${report.passed ? "PASS" : "FAIL"} (${report.passed_count}/${report.results.length} passed)`,
+        `Oracle verdict: ${report.status.toUpperCase()} (${report.passed_count}/${report.results.length} passed)`,
       );
     } catch (err) {
       setOracleReport(null);
@@ -212,13 +212,15 @@ export function OracleView({ wb }: { wb: Workbench }) {
                   <span className="flex items-center gap-2 text-[12.5px] font-semibold text-fg">
                     {oracleReport.passed ? (
                       <CheckCircle2 className="h-4 w-4 text-success" />
+                    ) : oracleReport.status === "inconclusive" ? (
+                      <TriangleAlert className="h-4 w-4 text-warn" />
                     ) : (
                       <XCircle className="h-4 w-4 text-danger" />
                     )}
-                    Verdict: {oracleReport.passed ? "ALL CHECKS PASSED" : "ASSERTION FAILURE"}
+                    Verdict: {oracleReport.status === "pass" ? "ALL CHECKS PASSED" : oracleReport.status === "inconclusive" ? "INSUFFICIENT EVIDENCE" : "ASSERTION FAILURE"}
                   </span>
-                  <Badge tone={oracleReport.passed ? "success" : "danger"}>
-                    {oracleReport.passed_count} passed · {oracleReport.failed_count} failed
+                  <Badge tone={oracleReport.passed ? "success" : oracleReport.status === "inconclusive" ? "warn" : "danger"}>
+                    {oracleReport.passed_count} passed · {oracleReport.failed_count} failed · {oracleReport.inconclusive_count} inconclusive
                   </Badge>
                 </div>
                 <div className="divide-y divide-line rounded-md border border-line">
@@ -226,6 +228,8 @@ export function OracleView({ wb }: { wb: Workbench }) {
                     <div key={i} className="flex items-start gap-3 px-3.5 py-2.5">
                       {r.passed ? (
                         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                      ) : r.status === "inconclusive" ? (
+                        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
                       ) : (
                         <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
                       )}
@@ -233,7 +237,7 @@ export function OracleView({ wb }: { wb: Workbench }) {
                         <p className="text-[12.5px] font-medium text-fg">{r.label}</p>
                         <p className="mono mt-0.5 text-[11px] text-muted">{r.detail}</p>
                       </div>
-                      <Badge tone={r.passed ? "success" : "danger"}>{r.passed ? "PASS" : "FAIL"}</Badge>
+                      <Badge tone={r.passed ? "success" : r.status === "inconclusive" ? "warn" : "danger"}>{r.status.toUpperCase()}</Badge>
                     </div>
                   ))}
                 </div>

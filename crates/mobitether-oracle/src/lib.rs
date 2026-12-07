@@ -53,19 +53,40 @@ pub struct OracleSessionInput {
     pub traffic: Vec<TrafficEvent>,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum OracleVerdict {
+    Pass,
+    Fail,
+    Inconclusive,
+}
+
+impl OracleVerdict {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pass => "PASS",
+            Self::Fail => "FAIL",
+            Self::Inconclusive => "INCONCLUSIVE",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AssertionOutcome {
     pub assertion: OracleAssertion,
     pub label: String,
     pub passed: bool,
+    pub status: OracleVerdict,
     pub detail: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OracleReport {
     pub passed: bool,
+    pub status: OracleVerdict,
     pub passed_count: usize,
     pub failed_count: usize,
+    pub inconclusive_count: usize,
     pub results: Vec<AssertionOutcome>,
 }
 
@@ -87,7 +108,64 @@ pub fn evaluate_oracle(
 ) -> OracleReport {
     let mut results = Vec::with_capacity(assertions.len());
 
+    // A TLS rejection/drop is not a completed HTTP response.
+    let http = |t: &TrafficEvent| (100..600).contains(&t.status);
+    let observed_chaos = input.traffic.iter().any(|t| {
+        t.mocked || t.chaos_applied.is_some() || t.kind == "chaos_dropped"
+    });
+
     for assertion in assertions {
+        let missing = match assertion {
+            OracleAssertion::NoCrashes
+            | OracleAssertion::LogContains { .. }
+            | OracleAssertion::LogNotContains { .. } if input.logs.is_empty() => {
+                Some("No captured logs; cannot evaluate this assertion.")
+            }
+            OracleAssertion::NoHttp5xx if !input.traffic.iter().any(http) => {
+                Some("No completed HTTP responses; cannot evaluate this assertion.")
+            }
+            OracleAssertion::TrafficUrlSeen { .. } if input.traffic.is_empty() => {
+                Some("No captured traffic; cannot evaluate this assertion.")
+            }
+            OracleAssertion::MaxLatencyMs { url_contains, .. }
+                if !input.traffic.iter().any(|t| {
+                    http(t) && url_contains.as_ref().is_none_or(|needle| {
+                        t.url.to_lowercase().contains(&needle.to_lowercase())
+                    })
+                }) =>
+            {
+                Some("No matching completed HTTP responses; cannot evaluate latency.")
+            }
+            OracleAssertion::RealisticPocIntegrity
+                if input.realistic_poc
+                    && !input.network_mock_active
+                    && !input.proxy_tampering_active
+                    && !observed_chaos
+                    && input.traffic.is_empty() =>
+            {
+                Some("No captured traffic; declared clean flags alone are not evidence.")
+            }
+            _ => None,
+        };
+        if let Some(detail) = missing {
+            results.push(AssertionOutcome {
+                assertion: assertion.clone(),
+                label: match assertion {
+                    OracleAssertion::NoCrashes => "No Fatal Crashes / ANRs",
+                    OracleAssertion::NoHttp5xx => "No HTTP 5xx Server Errors",
+                    OracleAssertion::MaxLatencyMs { .. } => "Latency budget",
+                    OracleAssertion::LogContains { .. } => "Log contains",
+                    OracleAssertion::LogNotContains { .. } => "Log excludes",
+                    OracleAssertion::TrafficUrlSeen { .. } => "Traffic observed",
+                    OracleAssertion::RealisticPocIntegrity => "Realistic PoC Integrity",
+                }.to_string(),
+                passed: false,
+                status: OracleVerdict::Inconclusive,
+                detail: detail.to_string(),
+            });
+            continue;
+        }
+
         let outcome = match assertion {
             OracleAssertion::NoCrashes => {
                 let crashes: Vec<&LogEntry> = input.logs.iter().filter(|l| l.is_crash).collect();
@@ -106,6 +184,7 @@ pub fn evaluate_oracle(
                     assertion: assertion.clone(),
                     label: "No Fatal Crashes / ANRs".to_string(),
                     passed,
+                    status: if passed { OracleVerdict::Pass } else { OracleVerdict::Fail },
                     detail,
                 }
             }
@@ -117,7 +196,10 @@ pub fn evaluate_oracle(
                     .collect();
                 let passed = bad.is_empty();
                 let detail = if passed {
-                    format!("0 HTTP 5xx responses across {} requests.", input.traffic.len())
+                    format!(
+                        "0 HTTP 5xx responses across {} completed HTTP responses.",
+                        input.traffic.iter().filter(|t| http(t)).count()
+                    )
                 } else {
                     format!(
                         "{} HTTP 5xx response(s) — first: {} {} ({})",
@@ -131,6 +213,7 @@ pub fn evaluate_oracle(
                     assertion: assertion.clone(),
                     label: "No HTTP 5xx Server Errors".to_string(),
                     passed,
+                    status: if passed { OracleVerdict::Pass } else { OracleVerdict::Fail },
                     detail,
                 }
             }
@@ -142,7 +225,7 @@ pub fn evaluate_oracle(
                     .traffic
                     .iter()
                     .filter(|t| {
-                        url_contains
+                        http(t) && url_contains
                             .as_ref()
                             .map(|needle| t.url.to_lowercase().contains(&needle.to_lowercase()))
                             .unwrap_or(true)
@@ -177,6 +260,7 @@ pub fn evaluate_oracle(
                         None => format!("Latency ≤ {max_ms} ms"),
                     },
                     passed,
+                    status: if passed { OracleVerdict::Pass } else { OracleVerdict::Fail },
                     detail,
                 }
             }
@@ -195,6 +279,7 @@ pub fn evaluate_oracle(
                     assertion: assertion.clone(),
                     label: format!("Log contains \"{pattern}\""),
                     passed,
+                    status: if passed { OracleVerdict::Pass } else { OracleVerdict::Fail },
                     detail,
                 }
             }
@@ -213,6 +298,7 @@ pub fn evaluate_oracle(
                     assertion: assertion.clone(),
                     label: format!("Log excludes \"{pattern}\""),
                     passed,
+                    status: if passed { OracleVerdict::Pass } else { OracleVerdict::Fail },
                     detail,
                 }
             }
@@ -240,25 +326,28 @@ pub fn evaluate_oracle(
                     assertion: assertion.clone(),
                     label: format!("Traffic observed ({url_contains})"),
                     passed,
+                    status: if passed { OracleVerdict::Pass } else { OracleVerdict::Fail },
                     detail,
                 }
             }
             OracleAssertion::RealisticPocIntegrity => {
                 let passed = input.realistic_poc
                     && !input.network_mock_active
-                    && !input.proxy_tampering_active;
+                    && !input.proxy_tampering_active
+                    && !observed_chaos;
                 let detail = if passed {
-                    "Verified Realistic PoC conditions: Network Mock OFF, Proxy Tampering OFF.".to_string()
+                    "Declared flags are clean and no mock/chaos was observed in the supplied traffic; this does not attest to the full session.".to_string()
                 } else {
                     format!(
-                        "Not clean Realistic PoC (realistic_poc={}, mock={}, proxy_tampering={}).",
-                        input.realistic_poc, input.network_mock_active, input.proxy_tampering_active
+                        "Not clean Realistic PoC (realistic_poc={}, mock={}, proxy_tampering={}, observed_chaos={}).",
+                        input.realistic_poc, input.network_mock_active, input.proxy_tampering_active, observed_chaos
                     )
                 };
                 AssertionOutcome {
                     assertion: assertion.clone(),
                     label: "Realistic PoC Integrity (No Mock / No Tampering)".to_string(),
                     passed,
+                    status: if passed { OracleVerdict::Pass } else { OracleVerdict::Fail },
                     detail,
                 }
             }
@@ -266,13 +355,23 @@ pub fn evaluate_oracle(
         results.push(outcome);
     }
 
-    let passed_count = results.iter().filter(|r| r.passed).count();
-    let failed_count = results.len() - passed_count;
+    let passed_count = results.iter().filter(|r| r.status == OracleVerdict::Pass).count();
+    let failed_count = results.iter().filter(|r| r.status == OracleVerdict::Fail).count();
+    let inconclusive_count = results.len() - passed_count - failed_count;
+    let status = if failed_count > 0 {
+        OracleVerdict::Fail
+    } else if inconclusive_count > 0 || results.is_empty() {
+        OracleVerdict::Inconclusive
+    } else {
+        OracleVerdict::Pass
+    };
 
     OracleReport {
-        passed: failed_count == 0,
+        passed: status == OracleVerdict::Pass,
+        status,
         passed_count,
         failed_count,
+        inconclusive_count,
         results,
     }
 }
@@ -612,6 +711,73 @@ pub fn builtin_recipe_templates() -> Vec<Recipe> {
 mod tests {
     use super::*;
     use mobitether_domain::LogLevel;
+
+    #[test]
+    fn missing_evidence_is_inconclusive_not_pass() {
+        let input = OracleSessionInput {
+            realistic_poc: true,
+            network_mock_active: false,
+            proxy_tampering_active: false,
+            logs: vec![],
+            traffic: vec![],
+        };
+        let report = evaluate_oracle(&input, &default_oracle_assertions());
+        assert_eq!(report.status, OracleVerdict::Inconclusive);
+        assert_eq!(report.inconclusive_count, 4);
+        assert_eq!(report.failed_count, 0);
+        assert!(!report.passed);
+        assert_eq!(evaluate_oracle(&input, &[]).status, OracleVerdict::Inconclusive);
+    }
+
+    #[test]
+    fn observed_chaos_overrides_clean_flags_and_non_http_is_not_latency_evidence() {
+        let mut input = OracleSessionInput {
+            realistic_poc: true,
+            network_mock_active: false,
+            proxy_tampering_active: false,
+            logs: vec![],
+            traffic: vec![TrafficEvent {
+                timestamp: None,
+                kind: "chaos_dropped".into(),
+                method: "GET".into(),
+                url: "https://example.test/api".into(),
+                status: 0,
+                duration_ms: 0,
+                mocked: false,
+                chaos_applied: Some("offline".into()),
+                tls_pinned: false,
+                note: None,
+            }],
+        };
+        let report = evaluate_oracle(&input, &default_oracle_assertions());
+        assert_eq!(report.status, OracleVerdict::Fail);
+        assert_eq!(report.failed_count, 1);
+        assert_eq!(report.inconclusive_count, 3);
+        let seen_dropped = evaluate_oracle(
+            &input,
+            &[OracleAssertion::TrafficUrlSeen {
+                url_contains: "/api".into(),
+                expected_status: None,
+            }],
+        );
+        assert_eq!(seen_dropped.status, OracleVerdict::Pass);
+        let seen_with_status = evaluate_oracle(
+            &input,
+            &[OracleAssertion::TrafficUrlSeen {
+                url_contains: "/api".into(),
+                expected_status: Some(200),
+            }],
+        );
+        assert_eq!(seen_with_status.status, OracleVerdict::Fail);
+        input.traffic[0].status = 200;
+        input.traffic[0].kind = "http".into();
+        input.traffic[0].chaos_applied = None;
+        let report = evaluate_oracle(&input, &[OracleAssertion::MaxLatencyMs {
+            max_ms: 100,
+            url_contains: Some("/missing".into()),
+        }]);
+        assert_eq!(report.status, OracleVerdict::Inconclusive);
+    }
 
     #[test]
     fn oracle_catches_crash_and_5xx_and_latency() {

@@ -120,7 +120,11 @@ pub async fn run_mcp_stdio_server(privacy_mode: bool) -> Result<(), Box<dyn std:
                         id,
                         result: Some(json!({
                             "isError": true,
-                            "content": [{ "type": "text", "text": msg }]
+                            "content": [{ "type": "text", "text": if privacy_mode {
+                                mobitether_repro::redact_sensitive_text(&msg)
+                            } else {
+                                msg
+                            } }]
                         })),
                         error: None,
                     },
@@ -157,11 +161,13 @@ fn tool_definitions() -> Value {
     json!([
         {
             "name": "doctor",
+            "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
             "description": "Run MobiTether Environment Doctor to verify Android, iOS local/USB, Network Lab, and BYOI Remote Tether readiness.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "list_devices",
+            "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true },
             "description": "List all connected Android devices/emulators, local/USB iOS devices, and optional BYOI Remote Mac iOS simulators.",
             "inputSchema": {
                 "type": "object",
@@ -173,6 +179,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "evaluate_capabilities",
+            "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
             "description": "Return the Honest Capability Matrix for a target platform and device kind.",
             "inputSchema": {
                 "type": "object",
@@ -186,6 +193,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "open_deeplink",
+            "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true },
             "description": "Open a URL scheme or deep link on an Android device or iOS Simulator.",
             "inputSchema": {
                 "type": "object",
@@ -199,6 +207,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "read_android_logs",
+            "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true },
             "description": "Read recent Android Logcat lines with automatic crash/ANR tagging.",
             "inputSchema": {
                 "type": "object",
@@ -211,6 +220,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "take_screenshot",
+            "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true },
             "description": "Capture a PNG screenshot from an Android device, iOS Simulator, or USB iPhone.",
             "inputSchema": {
                 "type": "object",
@@ -225,7 +235,8 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "export_poc_bundle",
-            "description": "Export a portable .zip Reproduction / PoC Bundle with poc-report.md, manifest.json, timeline.jsonl, optional auto-redaction, and attached video/screenshot artifacts.",
+            "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false },
+            "description": "Export a portable .zip Reproduction / PoC Bundle with optional redaction of generated text evidence. Attachments are copied verbatim; inspect them for sensitive data. Existing output files may be overwritten.",
             "inputSchema": {
                 "type": "object",
                 "required": ["title", "device_name", "platform", "device_kind", "out_zip"],
@@ -250,6 +261,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "apply_chaos_preset",
+            "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false },
             "description": "Write a 1-click Network & Chaos Lab preset (clean_realistic, slow_3g, flaky_backend_500, offline_drop) for the mitmproxy sidecar.",
             "inputSchema": {
                 "type": "object",
@@ -262,6 +274,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "read_network_events",
+            "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
             "description": "Read captured HTTP/HTTPS traffic and Honest TLS Pinning events emitted by the mitmproxy sidecar.",
             "inputSchema": {
                 "type": "object",
@@ -273,6 +286,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "run_oracle_checks",
+            "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
             "description": "Run deterministic QA Oracle assertions (no crashes, no HTTP 5xx, latency budget, Realistic PoC integrity) over session logs and traffic.",
             "inputSchema": {
                 "type": "object",
@@ -281,12 +295,14 @@ fn tool_definitions() -> Value {
                     "network_mock_active": { "type": "boolean", "default": false },
                     "proxy_tampering_active": { "type": "boolean", "default": false },
                     "events_path": { "type": "string", "default": ".mobitether/network/events.jsonl" },
+                    "logs": { "type": "array", "items": { "type": "object" }, "description": "Captured log entries; omitted/empty logs yield inconclusive crash checks." },
                     "max_latency_ms": { "type": "integer", "default": 2000 }
                 }
             }
         },
         {
             "name": "audit_accessibility",
+            "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
             "description": "Run deterministic WCAG/Apple HIG/Material 3 accessibility checks (missing labels, small touch targets <44dp, duplicate IDs, offscreen controls) on a UI node array.",
             "inputSchema": {
                 "type": "object",
@@ -298,6 +314,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "validate_recipe",
+            "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
             "description": "Parse and validate a portable cross-platform MobiTether test recipe JSON (checks step validity, URL schemes, and Realistic PoC vs Chaos conflicts).",
             "inputSchema": {
                 "type": "object",
@@ -480,8 +497,14 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
                     .as_str()
                     .unwrap_or(".mobitether/network/events.jsonl"),
             );
-            let traffic = mobitether_network::read_traffic_events(&events_path, 500)
-                .unwrap_or_default();
+            let traffic = mobitether_network::read_traffic_events_strict(&events_path, 500)
+                .map_err(|e| e.to_string())?;
+            let logs = match args.get("logs") {
+                Some(value) if !value.is_null() => {
+                    serde_json::from_value(value.clone()).map_err(|e| e.to_string())?
+                }
+                _ => Vec::new(),
+            };
             let realistic_poc = args["realistic_poc"].as_bool().unwrap_or(true);
             let network_mock_active = args["network_mock_active"].as_bool().unwrap_or(!realistic_poc);
             let proxy_tampering_active = args["proxy_tampering_active"].as_bool().unwrap_or(false);
@@ -490,7 +513,7 @@ async fn dispatch_tool(name: &str, args: &Value) -> Result<Value, String> {
                 realistic_poc,
                 network_mock_active,
                 proxy_tampering_active,
-                logs: Vec::new(),
+                logs,
                 traffic,
             };
             let assertions = vec![

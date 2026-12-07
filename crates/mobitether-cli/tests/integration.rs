@@ -162,8 +162,65 @@ fn mcp_stdio_server_lists_all_12_tools_and_executes_doctor() {
     assert_eq!(lines[0]["result"]["serverInfo"]["name"], "mobitether");
     let tools = lines[1]["result"]["tools"].as_array().unwrap();
     assert_eq!(tools.len(), 12, "expected 12 MCP tools, got {}", tools.len());
+    let names: std::collections::HashSet<_> = tools.iter()
+        .map(|tool| tool["name"].as_str().expect("tool name"))
+        .collect();
+    assert_eq!(names.len(), 12);
+    for tool in tools {
+        for hint in ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"] {
+            assert!(tool["annotations"][hint].is_boolean(), "missing {hint} for {}", tool["name"]);
+        }
+    }
+    for name in ["open_deeplink", "take_screenshot", "export_poc_bundle", "apply_chaos_preset"] {
+        let tool = tools.iter().find(|tool| tool["name"] == name).unwrap();
+        assert_eq!(tool["annotations"]["readOnlyHint"], false);
+        assert_eq!(tool["annotations"]["destructiveHint"], true);
+    }
     assert!(lines[2]["result"]["content"][0]["text"]
         .as_str()
         .unwrap()
         .contains("host_os"));
+}
+
+#[test]
+fn cli_oracle_missing_evidence_fails_closed() {
+    let dir = std::env::temp_dir().join(format!("mt-oracle-empty-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let events = dir.join("empty.jsonl");
+    std::fs::write(&events, "").unwrap();
+    let output = Command::new(mobitether_bin())
+        .args(["oracle", "check", "--events", events.to_str().unwrap(), "--json"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["status"], "inconclusive");
+    assert_eq!(report["passed"], false);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn cli_oracle_clean_and_failing_evidence_have_correct_exit_codes() {
+    let dir = std::env::temp_dir().join(format!("mt-oracle-verdict-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let events = dir.join("events.jsonl");
+    let logs = dir.join("logs.json");
+    std::fs::write(&logs, r#"[{"timestamp":null,"level":"info","tag":"App","message":"ready","is_crash":false}]"#).unwrap();
+    for status in [200, 503] {
+        let event = serde_json::json!({
+            "timestamp": null, "kind": "http", "method": "GET", "url": "https://example.test/api",
+            "status": status, "duration_ms": 42, "mocked": false,
+            "chaos_applied": null, "tls_pinned": false, "note": null
+        });
+        std::fs::write(&events, format!("{event}\n")).unwrap();
+        let output = Command::new(mobitether_bin())
+            .args(["oracle", "check", "--events", events.to_str().unwrap(),
+                "--logs", logs.to_str().unwrap(), "--json"])
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(output.status.success(), status == 200, "{report}");
+        assert_eq!(report["status"], if status == 200 { "pass" } else { "fail" });
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
 }
