@@ -75,3 +75,11 @@
 - align desktop oracle verdicts and tighten CI and evidence documentation ([568a600](https://github.com/ThanhNguyxnOrg/MobiTether/commit/568a6004b77000a7bae75efe2c984d93adc7d740))
 - align TrafficUrlSeen matching, inconclusive UI, null MCP logs, and CI docs ([122a69d](https://github.com/ThanhNguyxnOrg/MobiTether/commit/122a69d3c9ecfd17792b9a61569207894b207b70))
 
+## [0.2.2] - 2026-12-10
+
+### Other changes
+
+- build(deps): bump serde_json from 1.0.154 to 1.0.156 (#18) ([c85f906](https://github.com/ThanhNguyxnOrg/MobiTether/commit/c85f906bc1b390841bac1c48c563d0211648bb16))
+- build(deps): bump serde_json in /apps/desktop/src-tauri (#19) ([3c8e03e](https://github.com/ThanhNguyxnOrg/MobiTether/commit/3c8e03e56936e94a7bf90af02947e0501d053a9d))
+- build(deps): bump lucide-react from 0.475.0 to 1.88.0 in /apps/desktop (#20) ([0020474](https://github.com/ThanhNguyxnOrg/MobiTether/commit/002047417aff9455d377f5037f75a4bee3c3dc2a))
+
