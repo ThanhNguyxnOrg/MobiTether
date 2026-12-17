@@ -83,3 +83,11 @@
 - build(deps): bump serde_json in /apps/desktop/src-tauri (#19) ([3c8e03e](https://github.com/ThanhNguyxnOrg/MobiTether/commit/3c8e03e56936e94a7bf90af02947e0501d053a9d))
 - build(deps): bump lucide-react from 0.475.0 to 1.88.0 in /apps/desktop (#20) ([0020474](https://github.com/ThanhNguyxnOrg/MobiTether/commit/002047417aff9455d377f5037f75a4bee3c3dc2a))
 
+## [0.2.3] - 2026-12-17
+
+### Other changes
+
+- build(deps): bump serde from 1.0.229 to 1.0.230 (#22) ([8e7f29d](https://github.com/ThanhNguyxnOrg/MobiTether/commit/8e7f29dbb3cc928e6d04b59bc1c8fefb6abb9f36))
+- build(deps-dev): bump @vitejs/plugin-react in /apps/desktop (#23) ([a816ceb](https://github.com/ThanhNguyxnOrg/MobiTether/commit/a816ceb9eaab89c4d16fb75cbd96db24345898b8))
+- build(deps): bump serde in /apps/desktop/src-tauri (#24) ([ae4c2be](https://github.com/ThanhNguyxnOrg/MobiTether/commit/ae4c2befdddb189c8fb6240ada788a2c114c78be))
+
