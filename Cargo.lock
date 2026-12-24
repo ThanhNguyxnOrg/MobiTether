@@ -731,7 +731,7 @@ dependencies = [
 
 [[package]]
 name = "mobitether-adapter-android"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "chrono",
  "mobitether-core",
@@ -742,7 +742,7 @@ dependencies = [
 
 [[package]]
 name = "mobitether-adapter-ios"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "chrono",
  "mobitether-core",
@@ -755,7 +755,7 @@ dependencies = [
 
 [[package]]
 name = "mobitether-agent"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "axum",
  "clap",
@@ -772,7 +772,7 @@ dependencies = [
 
 [[package]]
 name = "mobitether-cli"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "axum",
  "clap",
@@ -791,7 +791,7 @@ dependencies = [
 
 [[package]]
 name = "mobitether-core"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "chrono",
  "mobitether-domain",
@@ -802,7 +802,7 @@ dependencies = [
 
 [[package]]
 name = "mobitether-domain"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "chrono",
  "serde",
@@ -811,7 +811,7 @@ dependencies = [
 
 [[package]]
 name = "mobitether-network"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "chrono",
  "mobitether-repro",
@@ -823,7 +823,7 @@ dependencies = [
 
 [[package]]
 name = "mobitether-oracle"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "mobitether-domain",
  "mobitether-network",
@@ -834,7 +834,7 @@ dependencies = [
 
 [[package]]
 name = "mobitether-repro"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "chrono",
  "mobitether-domain",
