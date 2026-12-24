@@ -91,3 +91,11 @@
 - build(deps-dev): bump @vitejs/plugin-react in /apps/desktop (#23) ([a816ceb](https://github.com/ThanhNguyxnOrg/MobiTether/commit/a816ceb9eaab89c4d16fb75cbd96db24345898b8))
 - build(deps): bump serde in /apps/desktop/src-tauri (#24) ([ae4c2be](https://github.com/ThanhNguyxnOrg/MobiTether/commit/ae4c2befdddb189c8fb6240ada788a2c114c78be))
 
+## [0.2.4] - 2026-12-24
+
+### Other changes
+
+- build(deps): bump tokio from 1.54.1 to 1.55.0 in /apps/desktop/src-tauri (#27) ([92ce050](https://github.com/ThanhNguyxnOrg/MobiTether/commit/92ce050e2c0969eb527fa70c16fa89a408a40137))
+- build(deps): bump tokio from 1.54.1 to 1.55.0 (#26) ([e167603](https://github.com/ThanhNguyxnOrg/MobiTether/commit/e16760310695c3f3bb3d2bc5801ae31a92fe98f5))
+- build(deps): bump lucide-react from 1.88.0 to 1.94.0 in /apps/desktop (#28) ([4065745](https://github.com/ThanhNguyxnOrg/MobiTether/commit/40657451295e5fee11847923e3d9b25d5af4672e))
+
